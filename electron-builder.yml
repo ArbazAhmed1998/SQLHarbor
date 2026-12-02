@@ -39,7 +39,7 @@ linux:
   target:
     - AppImage
     - deb
-  maintainer: SQLHarbor contributors
+  maintainer: SQLHarbor contributors <noreply@users.noreply.github.com>
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}

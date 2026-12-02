@@ -5,6 +5,11 @@
   "main": "./out/main/index.js",
   "author": "SQLHarbor contributors",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ArbazAhmed1998/SQLHarbor.git"
+  },
+  "bugs": "https://github.com/ArbazAhmed1998/SQLHarbor/issues",
   "scripts": {
     "format": "prettier --write .",
     "lint": "eslint --cache .",

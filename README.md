@@ -84,3 +84,11 @@ Windows: tested. Linux (AppImage, deb): built but lightly tested. macOS: not sup
 ## Licence
 
 MIT, see `LICENSE`. Third-party licences are listed in `THIRD_PARTY_NOTICES.md`.
+
+## Releasing (maintainers)
+
+1. Update `CHANGELOG.md` and the version in `package.json`.
+2. Push a tag: `git tag v0.1.0 && git push origin v0.1.0`.
+3. The **Release** workflow builds the Windows installer and the Linux AppImage and deb, adds SHA-256 checksums, and creates a **draft** GitHub release. Read it, then publish.
+
+The Windows installer is **not code-signed yet**, so Windows SmartScreen will say "unknown publisher" (More info > Run anyway). Signing (SignPath Foundation for open source, or Azure Trusted Signing) is added in the `windows` job of `.github/workflows/release.yml`. Auto-update is planned after signing.
