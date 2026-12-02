@@ -1,4 +1,4 @@
-// Draws the SQLPulse app icon (a database cylinder with a pulse line) and writes build/icon.png and resources/icon.png.
+// Draws the SQLPulse app icon (a database cylinder with a pulse line) and writes build/icon.png, icon.ico, icon.icns and resources/icon.png.
 // Run: npx electron scripts/make-icon.cjs
 const { app, BrowserWindow } = require('electron')
 const { writeFileSync } = require('node:fs')
@@ -22,5 +22,35 @@ app.whenReady().then(async () => {
   const img = (await win.webContents.capturePage()).resize({ width: 1024, height: 1024 })
   writeFileSync('build/icon.png', img.toPNG())
   writeFileSync('resources/icon.png', img.resize({ width: 512, height: 512 }).toPNG())
+  // Windows .ico and macOS .icns can hold PNG images directly
+  const png = (w) => img.resize({ width: w, height: w, quality: 'best' }).toPNG()
+  const sizes = [256, 128, 64, 48, 32, 16]
+  const imgs = sizes.map(png)
+  const head = Buffer.alloc(6 + 16 * sizes.length)
+  head.writeUInt16LE(1, 2)
+  head.writeUInt16LE(sizes.length, 4)
+  let offset = head.length
+  sizes.forEach((w, i) => {
+    const e = 6 + 16 * i
+    head[e] = w === 256 ? 0 : w
+    head[e + 1] = w === 256 ? 0 : w
+    head.writeUInt16LE(1, e + 4)
+    head.writeUInt16LE(32, e + 6)
+    head.writeUInt32LE(imgs[i].length, e + 8)
+    head.writeUInt32LE(offset, e + 12)
+    offset += imgs[i].length
+  })
+  writeFileSync('build/icon.ico', Buffer.concat([head, ...imgs]))
+  const chunk = (type, data) => {
+    const h = Buffer.alloc(8)
+    h.write(type, 0, 'ascii')
+    h.writeUInt32BE(data.length + 8, 4)
+    return Buffer.concat([h, data])
+  }
+  const parts = [chunk('ic07', png(128)), chunk('ic08', png(256)), chunk('ic09', png(512)), chunk('ic10', png(1024))]
+  const icnsHead = Buffer.alloc(8)
+  icnsHead.write('icns', 0, 'ascii')
+  icnsHead.writeUInt32BE(8 + parts.reduce((n, b) => n + b.length, 0), 4)
+  writeFileSync('build/icon.icns', Buffer.concat([icnsHead, ...parts]))
   app.quit()
 })
