@@ -1,4 +1,4 @@
-// Draws the SQLPulse app icon (a database cylinder with a pulse line) and writes build/icon.png, icon.ico, icon.icns and resources/icon.png.
+// Draws the SQLHarbor app icon (a database cylinder with a pulse line) and writes build/icon.png, icon.ico, icon.icns and resources/icon.png.
 // Run: npx electron scripts/make-icon.cjs
 const { app, BrowserWindow } = require('electron')
 const { writeFileSync } = require('node:fs')

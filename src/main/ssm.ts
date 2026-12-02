@@ -157,7 +157,7 @@ function start(cfg: ConnConfig, key: string): Tunnel {
         fail(
           new Error(
             (e as NodeJS.ErrnoException).code === 'ENOENT'
-              ? 'AWS SSM: the AWS CLI ("aws") was not found. Install it and open SQLPulse again.'
+              ? 'AWS SSM: the AWS CLI ("aws") was not found. Install it and open SQLHarbor again.'
               : 'AWS SSM: ' + e.message
           )
         )

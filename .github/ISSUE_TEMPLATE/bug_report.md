@@ -12,7 +12,7 @@ about: Something does not work as expected
 2.
 
 **Environment**
-- SQLPulse version:
+- SQLHarbor version:
 - OS:
 - Server (MySQL / MariaDB / ClickHouse and version):
 - Connection type (direct / SSH / SSL / AWS SSM):

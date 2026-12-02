@@ -29,7 +29,7 @@ const cfg: ConnConfig = {
 const id = (await db.openSession(cfg)).sessionId
 const rows = async (sql: string): Promise<unknown[][]> =>
   ((await db.query(id, sql)).results[0] as ResultSet).rows
-const tmp = mkdtempSync(join(tmpdir(), 'sqlpulse-'))
+const tmp = mkdtempSync(join(tmpdir(), 'sqlharbor-'))
 await db.query(id, 'CREATE DATABASE IF NOT EXISTS testdb')
 await db.query(id, 'USE testdb')
 

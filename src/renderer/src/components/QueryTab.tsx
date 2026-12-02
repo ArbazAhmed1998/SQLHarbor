@@ -293,7 +293,7 @@ export function QueryTab({ ref, ...p }: Props): React.JSX.Element {
             lines.push(
               `${res.rows.length} row(s) returned` +
                 (res.truncated
-                  ? ` — stopped at the first ${res.truncated.toLocaleString()} rows to keep SQLPulse responsive. Add a WHERE or LIMIT, or use Export for every row.`
+                  ? ` — stopped at the first ${res.truncated.toLocaleString()} rows to keep SQLHarbor responsive. Add a WHERE or LIMIT, or use Export for every row.`
                   : '')
             )
           } else {
@@ -496,7 +496,7 @@ export function QueryTab({ ref, ...p }: Props): React.JSX.Element {
         }
       >
         <Editor
-          theme={isDarkTheme(prefs) ? 'sqlpulse-dark' : 'sqlpulse-light'}
+          theme={isDarkTheme(prefs) ? 'sqlharbor-dark' : 'sqlharbor-light'}
           defaultLanguage={p.language ?? 'mysql'}
           defaultValue={p.initialSql ?? ''}
           onMount={(e) => {

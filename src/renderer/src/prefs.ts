@@ -61,7 +61,7 @@ function apply(p: Prefs): void {
   const isDark = isDarkTheme(p)
   document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
   document.documentElement.style.setProperty('--grid-font-size', p.gridFontSize + 'px')
-  monaco.editor.setTheme(isDark ? 'sqlpulse-dark' : 'sqlpulse-light')
+  monaco.editor.setTheme(isDark ? 'sqlharbor-dark' : 'sqlharbor-light')
 }
 dark.addEventListener('change', () => apply(current))
 

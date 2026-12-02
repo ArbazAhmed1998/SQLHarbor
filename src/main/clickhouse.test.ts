@@ -35,10 +35,10 @@ assert.match(info.serverVersion, /^ClickHouse \d+/)
 const rows = async (sql: string): Promise<unknown[][]> =>
   ((await ch.query(id, sql)).results[0] as ResultSet).rows
 
-await ch.query(id, 'DROP DATABASE IF EXISTS sqlpulse_t')
-await ch.query(id, 'CREATE DATABASE sqlpulse_t')
-assert.ok((await ch.databases(id)).includes('sqlpulse_t'))
-await ch.query(id, 'USE sqlpulse_t')
+await ch.query(id, 'DROP DATABASE IF EXISTS sqlharbor_t')
+await ch.query(id, 'CREATE DATABASE sqlharbor_t')
+assert.ok((await ch.databases(id)).includes('sqlharbor_t'))
+await ch.query(id, 'USE sqlharbor_t')
 await ch.query(
   id,
   `CREATE TABLE ev (id UInt64, name Nullable(String), tags Array(String), at DateTime, big UInt64) ENGINE = MergeTree ORDER BY id;`
@@ -55,25 +55,25 @@ assert.deepEqual(r[0], ['1', 'a', '["x","y"]', '2026-01-02 03:04:05', '184467440
 assert.equal(r[1][1], null)
 
 // the tree
-const o = await ch.objects(id, 'sqlpulse_t')
+const o = await ch.objects(id, 'sqlharbor_t')
 assert.deepEqual(o.tables, ['ev'])
 assert.deepEqual(o.views, ['ev_v'])
-const cols = await ch.columns(id, 'sqlpulse_t', 'ev')
+const cols = await ch.columns(id, 'sqlharbor_t', 'ev')
 assert.equal(cols[0].key, 'PRI')
 assert.equal(cols[1].nullable, true)
-assert.deepEqual((await ch.indexes(id, 'sqlpulse_t', 'ev'))[0], {
+assert.deepEqual((await ch.indexes(id, 'sqlharbor_t', 'ev'))[0], {
   name: 'PRIMARY',
   unique: false,
   columns: ['id']
 })
-assert.deepEqual((await ch.allColumns(id, 'sqlpulse_t')).ev.slice(0, 2), ['id', 'name'])
-assert.match(await ch.objectDdl(id, 'sqlpulse_t', 'ev'), /CREATE TABLE sqlpulse_t\.ev/)
+assert.deepEqual((await ch.allColumns(id, 'sqlharbor_t')).ev.slice(0, 2), ['id', 'name'])
+assert.match(await ch.objectDdl(id, 'sqlharbor_t', 'ev'), /CREATE TABLE sqlharbor_t\.ev/)
 
 // Table Data: paging, filter, sort, count; a trailing ; and a trailing comment are fine
-const page = (await ch.tableData(id, 'sqlpulse_t', 'ev', 1, 1, '', { col: 'id', dir: 'ASC' }))
+const page = (await ch.tableData(id, 'sqlharbor_t', 'ev', 1, 1, '', { col: 'id', dir: 'ASC' }))
   .results[0] as ResultSet
 assert.equal(page.rows[0][0], '2')
-assert.equal(await ch.tableCount(id, 'sqlpulse_t', 'ev', 'id > 1'), 1)
+assert.equal(await ch.tableCount(id, 'sqlharbor_t', 'ev', 'id > 1'), 1)
 assert.equal((await rows('SELECT 1 -- note\n;'))[0][0], 1)
 assert.equal((await rows('SELECT 1\nLIMIT 0, 1000'))[0][0], 1)
 
@@ -106,8 +106,8 @@ assert.equal(readFileSync(f, 'utf8').trim().split(/\r?\n/).length, 4)
 assert.deepEqual((await tools.describeQuery(id, 'SELECT id, name FROM ev')).columns, ['id', 'name'])
 
 // MySQL-only features say so instead of crashing
-await assert.rejects(tools.tableDef(id, 'sqlpulse_t', 'ev'), /not available for ClickHouse/)
+await assert.rejects(tools.tableDef(id, 'sqlharbor_t', 'ev'), /not available for ClickHouse/)
 
-await ch.query(id, 'DROP DATABASE sqlpulse_t')
+await ch.query(id, 'DROP DATABASE sqlharbor_t')
 ch.closeSession(id)
 console.log('clickhouse: all tests passed')

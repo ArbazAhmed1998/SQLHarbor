@@ -1,4 +1,4 @@
-# SQLPulse
+# SQLHarbor
 
 A fast, keyboard-friendly desktop client for **MySQL, MariaDB and ClickHouse**. Free and open source (MIT), no telemetry, no account.
 
@@ -15,7 +15,7 @@ A fast, keyboard-friendly desktop client for **MySQL, MariaDB and ClickHouse**. 
 ```bash
 npm install
 npm run dev        # development
-npm run build:win  # Windows installer: dist/sqlpulse-<version>-setup.exe
+npm run build:win  # Windows installer: dist/sqlharbor-<version>-setup.exe
 ```
 
 ## Tests
@@ -26,7 +26,7 @@ npm run test:db     # needs MYSQL_TEST_PORT / MYSQL_TEST_PW (and the vars below)
 # needs a MySQL server; certs dir must contain ca.pem, client-cert.pem, client-key.pem for the SSL part
 MYSQL_TEST_PORT=3307 MYSQL_TEST_PW=rootpw MYSQL_TEST_CERTS=/path/to/certs node src/main/db.test.ts
 # optional SSH tunnel part: sshHost:sshPort:user:password:mysqlHostAsSeenFromSsh
-MYSQL_TEST_SSH=127.0.0.1:2222:tunnel:tunnelpw:sqlpulse-mysql ...
+MYSQL_TEST_SSH=127.0.0.1:2222:tunnel:tunnelpw:sqlharbor-mysql ...
 node src/renderer/src/gridFormat.test.ts
 ```
 
@@ -75,7 +75,7 @@ Processlist, status and variables, Copy Database/Table(s) To Different Host, and
 (dark theme, fonts, autocomplete, Switch F5 and F9, restore session) are in the Tools / Database /
 Table menus.
 
-Saved connections live in `%APPDATA%/SQLPulse/connections.json`; passwords are encrypted with the OS key store (Electron `safeStorage`).
+Saved connections live in `%APPDATA%/SQLHarbor/connections.json`; passwords are encrypted with the OS key store (Electron `safeStorage`).
 
 ## Platforms
 

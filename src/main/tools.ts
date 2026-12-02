@@ -564,7 +564,7 @@ export async function dumpDatabase(
     }
     const version = String(((await run(id, 'SELECT VERSION()'))[0] as Cell[][])[0][0])
     await w(
-      `/*\nSQLPulse SQL dump\nMySQL ${version}\nDatabase: ${db}\nDate: ${new Date().toISOString()}\n*/\n\n` +
+      `/*\nSQLHarbor SQL dump\nMySQL ${version}\nDatabase: ${db}\nDate: ${new Date().toISOString()}\n*/\n\n` +
         '/*!40101 SET NAMES utf8mb4 */;\n' +
         "/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;\n" +
         '/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;\n' +
@@ -947,7 +947,7 @@ export async function copyDatabase(
   o: DumpOptions,
   progress: Progress
 ): Promise<ScriptResult> {
-  const tmp = join(tmpdir(), `sqlpulse-copy-${randomUUID()}.sql`)
+  const tmp = join(tmpdir(), `sqlharbor-copy-${randomUUID()}.sql`)
   const dst = session(dstId)
   const before = dst.cfg.database
   try {

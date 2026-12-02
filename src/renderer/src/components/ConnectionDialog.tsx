@@ -132,7 +132,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
 
   // connection details travel without any password or passphrase
   const exportDetails = async (): Promise<void> => {
-    const file = await window.api.saveAs(`${cur.name}.sqlpulse-connection.json`, 'json')
+    const file = await window.api.saveAs(`${cur.name}.sqlharbor-connection.json`, 'json')
     if (!file) return
     const safe = { ...cur, password: '', ssh: { ...cur.ssh, password: '', passphrase: '' } }
     await window.api.writeText(file, JSON.stringify([safe], null, 2))
@@ -159,7 +159,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
         text: `Imported ${list.length} connection(s). Enter the passwords to connect.`
       })
     } catch (e) {
-      setMsg({ ok: false, text: 'Not a SQLPulse connection file: ' + (e as Error).message })
+      setMsg({ ok: false, text: 'Not a SQLHarbor connection file: ' + (e as Error).message })
     }
   }
 
@@ -524,7 +524,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
                 </label>
               </fieldset>
               <p className="hint">
-                SQLPulse runs the AWS CLI for you, so it needs the AWS CLI and the Session Manager
+                SQLHarbor runs the AWS CLI for you, so it needs the AWS CLI and the Session Manager
                 plugin, and a valid login (renew an expired MFA session first, e.g. use-mfa). The
                 Host Address and Port on the first tab are as seen from the EC2 instance, e.g. the
                 RDS endpoint with port 3306, or a ClickHouse server&apos;s private IP with port

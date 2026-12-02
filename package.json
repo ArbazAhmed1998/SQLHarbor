@@ -1,9 +1,9 @@
 {
-  "name": "sqlpulse",
+  "name": "sqlharbor",
   "version": "0.1.0",
   "description": "A fast, keyboard-friendly desktop client for MySQL, MariaDB and ClickHouse",
   "main": "./out/main/index.js",
-  "author": "SQLPulse contributors",
+  "author": "SQLHarbor contributors",
   "license": "MIT",
   "scripts": {
     "format": "prettier --write .",
@@ -56,5 +56,5 @@
     "typescript": "^5.9.3",
     "vite": "^8.3.4"
   },
-  "productName": "SQLPulse"
+  "productName": "SQLHarbor"
 }

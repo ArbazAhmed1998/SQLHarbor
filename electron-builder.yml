@@ -1,5 +1,5 @@
-appId: app.sqlpulse
-productName: SQLPulse
+appId: app.sqlharbor
+productName: SQLHarbor
 directories:
   buildResources: build
 files:
@@ -15,7 +15,7 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: sqlpulse
+  executableName: sqlharbor
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}
@@ -39,7 +39,7 @@ linux:
   target:
     - AppImage
     - deb
-  maintainer: SQLPulse contributors
+  maintainer: SQLHarbor contributors
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}

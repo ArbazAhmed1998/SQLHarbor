@@ -285,7 +285,7 @@ monaco.languages.registerSignatureHelpProvider('mysql', signatureProvider)
 monaco.languages.registerSignatureHelpProvider('clickhouse', signatureProvider)
 
 // editor colours that match the app's light and dark skins
-monaco.editor.defineTheme('sqlpulse-light', {
+monaco.editor.defineTheme('sqlharbor-light', {
   base: 'vs',
   inherit: true,
   rules: [
@@ -302,7 +302,7 @@ monaco.editor.defineTheme('sqlpulse-light', {
     'editorGutter.background': '#ffffff'
   }
 })
-monaco.editor.defineTheme('sqlpulse-dark', {
+monaco.editor.defineTheme('sqlharbor-dark', {
   base: 'vs-dark',
   inherit: true,
   rules: [

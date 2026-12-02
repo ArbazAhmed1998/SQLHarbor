@@ -15,7 +15,7 @@ function createWindow(): void {
     height: 800,
     show: false,
     autoHideMenuBar: true,
-    title: 'SQLPulse',
+    title: 'SQLHarbor',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -161,7 +161,7 @@ function registerIpc(): void {
 }
 
 app.whenReady().then(() => {
-  electronApp.setAppUserModelId('app.sqlpulse')
+  electronApp.setAppUserModelId('app.sqlharbor')
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
