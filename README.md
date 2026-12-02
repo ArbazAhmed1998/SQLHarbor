@@ -1,0 +1,86 @@
+# SQLPulse
+
+A fast, keyboard-friendly desktop client for **MySQL, MariaDB and ClickHouse**. Free and open source (MIT), no telemetry, no account.
+
+- Query editor with autocomplete, formatting and multiple result sets
+- Object browser, editable results grid, table designer, indexes and foreign keys
+- Import and export (CSV, JSON, HTML, XML, SQL), backup and restore, copy databases between servers
+- SSH, SSL and AWS SSM tunnels (AWS SSM and ClickHouse support are **beta**)
+- Light and dark themes, saved connections encrypted with your operating system's key store
+
+> Status: pre-release (0.x). Windows is the tested platform; Linux builds are produced but lightly tested; macOS is not supported yet.
+
+## Run
+
+```bash
+npm install
+npm run dev        # development
+npm run build:win  # Windows installer: dist/sqlpulse-<version>-setup.exe
+```
+
+## Tests
+
+```bash
+npm test            # unit tests
+npm run test:db     # needs MYSQL_TEST_PORT / MYSQL_TEST_PW (and the vars below)
+# needs a MySQL server; certs dir must contain ca.pem, client-cert.pem, client-key.pem for the SSL part
+MYSQL_TEST_PORT=3307 MYSQL_TEST_PW=rootpw MYSQL_TEST_CERTS=/path/to/certs node src/main/db.test.ts
+# optional SSH tunnel part: sshHost:sshPort:user:password:mysqlHostAsSeenFromSsh
+MYSQL_TEST_SSH=127.0.0.1:2222:tunnel:tunnelpw:sqlpulse-mysql ...
+node src/renderer/src/gridFormat.test.ts
+```
+
+## Keyboard shortcuts
+
+The shortcuts follow long-standing conventions of desktop SQL clients (F9 to run, F12 to format, Ctrl+M for a new connection), so they should feel familiar.
+
+| Key | Action |
+| --- | --- |
+| F9 / Ctrl+F9 / Shift+F9 | Execute current / selected / all queries |
+| F12 / Ctrl+F12 / Shift+F12 | Format current / selected / all queries |
+| F5 | Refresh Object Browser |
+| F11 | Show Table Data |
+| Ctrl+M | New connection |
+| Ctrl+T | New query tab |
+| Ctrl+W, Ctrl+F4 | Disconnect |
+| Ctrl+PgUp / Ctrl+PgDn | Previous / next connection |
+| Ctrl+Shift+U / L | Upper / lower case selection |
+| Ctrl+Shift+C / R | Comment / uncomment selection |
+| Ctrl+Shift+1 / 2 / 3 | Hide object browser / results / editor |
+| Ctrl+F, Ctrl+H, Ctrl+G | Find, replace, go to line |
+| Ctrl+L | Result in text view |
+| F2 / Enter / typing | Edit cell (grid) |
+| Insert / Del | Add row / delete selected rows (grid) |
+| Ctrl+S | Save grid changes |
+| Ctrl+C / Ctrl+A | Copy cell or selected rows / select all rows (grid) |
+| F4 / F6 | Create / alter the object selected in the Object Browser (table designer, view, routine, trigger, event, database) |
+| F7 / F10 | Manage indexes / relationships (foreign keys) |
+| F2 / Del / Shift+Del | Rename / drop / truncate (Object Browser focused) |
+| Ctrl+D | Create database |
+| Ctrl+Alt+R / Ctrl+Alt+T | Reorder columns / table diagnostics |
+| Alt+Shift+I / U / D / S | INSERT / UPDATE / DELETE / SELECT template for the selected table |
+| Ctrl+Alt+C | Export table data as CSV, JSON, HTML, XML, Excel XML, SQL |
+| Ctrl+Shift+E | Export all rows of the current result |
+| Ctrl+Alt+E | Backup database / tables as SQL dump |
+| Ctrl+Shift+Q | Execute SQL script (restore a dump) |
+| Ctrl+Shift+Alt+S | Create schema for database in HTML |
+| Ctrl+Shift+I / Ctrl+Shift+H | Info tab / History tab |
+| Ctrl+O / Ctrl+S | Open / save a .sql file (or drag & drop .sql files onto the window) |
+| Ctrl+Shift+M | Import CSV data into the selected table |
+| Ctrl+U / Ctrl+Alt+F | User manager / flush |
+| Ctrl+Shift+T / Ctrl+Shift+F | Insert SQL template / add query to favorites |
+| Ctrl+Shift+S / Ctrl+Shift+O / Ctrl+Shift+X | Save session / open session / end session |
+
+Processlist, status and variables, Copy Database/Table(s) To Different Host, and Preferences
+(dark theme, fonts, autocomplete, Switch F5 and F9, restore session) are in the Tools / Database /
+Table menus.
+
+Saved connections live in `%APPDATA%/SQLPulse/connections.json`; passwords are encrypted with the OS key store (Electron `safeStorage`).
+
+## Platforms
+
+Windows: tested. Linux (AppImage, deb): built but lightly tested. macOS: not supported yet (the build is not signed or tested).
+
+## Licence
+
+MIT, see `LICENSE`. Third-party licences are listed in `THIRD_PARTY_NOTICES.md`.
