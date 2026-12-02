@@ -559,7 +559,32 @@ function App(): React.JSX.Element {
           it('Preferences…', () => setModal('prefs'), undefined, false)
         ]
       ],
-      ['Help', () => [it('Keyboard Shortcuts', () => tell(SHORTCUT_HELP), undefined, false)]]
+      [
+        'Help',
+        () => [
+          it('Keyboard Shortcuts', () => tell(SHORTCUT_HELP), undefined, false),
+          'separator',
+          it(
+            'Open Logs Folder',
+            () => {
+              void window.api.openLogs()
+            },
+            undefined,
+            false
+          ),
+          it(
+            'About SQLHarbor',
+            async () => {
+              const i = await window.api.appInfo()
+              await tell(
+                `SQLHarbor ${i.version}\n\nElectron ${i.electron} · Chromium ${i.chrome} · Node ${i.node}\nLogs: ${i.logs}\n\nFree and open source (MIT). No telemetry.`
+              )
+            },
+            undefined,
+            false
+          )
+        ]
+      ]
     ]
     return menus.find(([n]) => n === name)![1]()
   }

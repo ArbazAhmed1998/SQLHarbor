@@ -54,5 +54,5 @@ export function saveConnections(conns: ConnConfig[]): void {
       }
     }
   })
-  writeFileSync(file(), JSON.stringify(stored, null, 2))
+  writeFileSync(file(), JSON.stringify(stored, null, 2), { mode: 0o600 }) // owner-only where the OS supports it
 }

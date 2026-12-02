@@ -8,3 +8,5 @@ First public-preview line, started from the private MyYog 1.1.10 code base.
 - SSH, SSL and AWS SSM tunnels (AWS SSM and ClickHouse are beta).
 - New design with light and dark themes.
 - Renamed to SQLHarbor, MIT licence, no telemetry.
+- Hardening: file access limited to files you pick or drop, external links limited to http(s), sandboxed window, owner-only connections file, SSL warnings in the connection dialog.
+- Crash log file, an error page instead of a blank window, Help > About and Open Logs Folder.

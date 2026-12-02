@@ -393,6 +393,22 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
                 Leave the files empty to encrypt without certificates. Client key + certificate are
                 only needed when the MySQL user requires X509.
               </p>
+              {cur.ssl.enabled && !cur.ssl.verify && (
+                <p className="hint warn">
+                  Encrypted, but the server&apos;s identity is not checked: someone on the network
+                  could pose as the server. Tick the box above and choose a CA certificate to check
+                  it.
+                </p>
+              )}
+              {!cur.ssl.enabled &&
+                !cur.ssh.enabled &&
+                !cur.ssm?.enabled &&
+                !/^(localhost|127\.|::1)/.test(cur.host) && (
+                  <p className="hint warn">
+                    Not encrypted: your password and data cross the network in clear text. Turn on
+                    SSL above, or connect through an SSH or AWS SSM tunnel.
+                  </p>
+                )}
             </>
           )}
           {tab === 'ssh' && (

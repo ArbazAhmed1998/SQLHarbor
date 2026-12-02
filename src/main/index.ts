@@ -1,6 +1,7 @@
 import { app, shell, BrowserWindow, ipcMain, dialog, Menu } from 'electron'
 import { join } from 'path'
 import { readFile, stat, writeFile } from 'fs/promises'
+import { mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import * as db from './db'
@@ -8,6 +9,11 @@ import * as ch from './clickhouse'
 import * as tools from './tools'
 import * as settings from './settings'
 import { listConnections, saveConnections } from './store'
+import { createPathGuard, isRunnable, isWebUrl, type PathGuard } from './pathGuard'
+import { log, logsDir } from './log'
+
+// files the user picked in a dialog or dropped on the window: the only ones the window may read, write or open
+let guard: PathGuard
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -19,7 +25,9 @@ function createWindow(): void {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
     }
   })
 
@@ -29,8 +37,17 @@ function createWindow(): void {
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    // only web links leave the app; file:, ms-*: and other protocols are dropped
+    if (isWebUrl(details.url)) shell.openExternal(details.url)
     return { action: 'deny' }
+  })
+  // the window never navigates away from the app itself (a dropped file or a stray link)
+  mainWindow.webContents.on('will-navigate', (e, url) => {
+    if (url !== mainWindow.webContents.getURL()) e.preventDefault()
+  })
+  mainWindow.webContents.on('render-process-gone', (_, d) => {
+    log('error', `window process gone: ${d.reason} (exit ${d.exitCode})`)
+    if (d.reason !== 'clean-exit') mainWindow.reload() // the session autosave brings the tabs back
   })
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
@@ -41,6 +58,10 @@ function createWindow(): void {
 }
 
 function registerIpc(): void {
+  const picked = (p: string): string => {
+    if (p) guard.grant(p)
+    return p
+  }
   ipcMain.handle('conn:list', () => listConnections())
   ipcMain.handle('conn:save', (_, conns) => saveConnections(conns))
   ipcMain.handle('conn:test', (_, cfg) => db.testConnection(cfg))
@@ -65,16 +86,16 @@ function registerIpc(): void {
     e.sender.send('progress', text)
   ipcMain.handle('tools:describe', (_, id, sql) => tools.describeQuery(id, sql))
   ipcMain.handle('tools:export', (e, id, sql, o, file) =>
-    tools.exportQuery(id, sql, o, file, progress(e))
+    tools.exportQuery(id, sql, o, guard.check(file), progress(e))
   )
   ipcMain.handle('tools:dump', (e, id, d, o, file) =>
-    tools.dumpDatabase(id, d, o, file, progress(e))
+    tools.dumpDatabase(id, d, o, guard.check(file), progress(e))
   )
   ipcMain.handle('tools:runScript', (e, id, file, abort) =>
-    tools.runScript(id, file, abort, progress(e))
+    tools.runScript(id, guard.check(file), abort, progress(e))
   )
   ipcMain.handle('tools:importCsv', (e, id, d, t, file, o) =>
-    tools.importCsv(id, d, t, file, o, progress(e))
+    tools.importCsv(id, d, t, guard.check(file), o, progress(e))
   )
   ipcMain.handle('tools:copyDb', (e, srcId, srcDb, dstId, dstDb, o) =>
     tools.copyDatabase(srcId, srcDb, dstId, dstDb, o, progress(e))
@@ -88,9 +109,28 @@ function registerIpc(): void {
     settings.save(name, value)
     e.returnValue = true
   })
-  ipcMain.handle('file:readText', (_, file: string) => readFile(file, 'utf8'))
-  ipcMain.handle('file:writeText', (_, file: string, text: string) => writeFile(file, text, 'utf8'))
-  ipcMain.handle('file:size', async (_, file: string) => (await stat(file)).size)
+  ipcMain.handle('file:readText', (_, file: string) => readFile(guard.check(file), 'utf8'))
+  ipcMain.handle('file:writeText', (_, file: string, text: string) =>
+    writeFile(guard.check(file), text, 'utf8')
+  )
+  ipcMain.handle('file:size', async (_, file: string) => (await stat(guard.check(file))).size)
+  // sent by the preload when the user drops files on the window (an event a page script cannot fake)
+  ipcMain.on('file:grant', (_, paths: unknown) => {
+    if (Array.isArray(paths))
+      guard.grant(...paths.filter((p): p is string => typeof p === 'string'))
+  })
+  ipcMain.on('log:error', (_, message: unknown) => log('error', String(message).slice(0, 2000)))
+  ipcMain.handle('app:info', () => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    logs: logsDir()
+  }))
+  ipcMain.handle('app:openLogs', () => {
+    mkdirSync(logsDir(), { recursive: true })
+    return shell.openPath(logsDir())
+  })
   ipcMain.handle('dialog:openAny', async (e, title: string, ext: string) => {
     const win = BrowserWindow.fromWebContents(e.sender)!
     const r = await dialog.showOpenDialog(win, {
@@ -101,9 +141,9 @@ function registerIpc(): void {
         { name: 'All files', extensions: ['*'] }
       ]
     })
-    return r.canceled ? '' : r.filePaths[0]
+    return picked(r.canceled ? '' : r.filePaths[0])
   })
-  ipcMain.handle('tools:schemaHtml', (_, id, d, file) => tools.schemaHtml(id, d, file))
+  ipcMain.handle('tools:schemaHtml', (_, id, d, file) => tools.schemaHtml(id, d, guard.check(file)))
   ipcMain.handle('meta:databases', (_, id) => db.databases(id))
   ipcMain.handle('meta:objects', (_, id, d) => db.objects(id, d))
   ipcMain.handle('meta:columns', (_, id, d, t) => db.columns(id, d, t))
@@ -120,7 +160,7 @@ function registerIpc(): void {
         { name: 'All files', extensions: ['*'] }
       ]
     })
-    return r.canceled ? '' : r.filePaths[0]
+    return picked(r.canceled ? '' : r.filePaths[0])
   })
   ipcMain.handle('dialog:saveAs', async (e, defaultPath: string, ext: string) => {
     const win = BrowserWindow.fromWebContents(e.sender)!
@@ -131,7 +171,7 @@ function registerIpc(): void {
         { name: 'All files', extensions: ['*'] }
       ]
     })
-    return r.canceled || !r.filePath ? '' : r.filePath
+    return picked(r.canceled || !r.filePath ? '' : r.filePath)
   })
   ipcMain.handle('dialog:openSql', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender)!
@@ -142,9 +182,14 @@ function registerIpc(): void {
         { name: 'All files', extensions: ['*'] }
       ]
     })
-    return r.canceled ? '' : r.filePaths[0]
+    return picked(r.canceled ? '' : r.filePaths[0])
   })
-  ipcMain.handle('shell:open', (_, file: string) => shell.openPath(file))
+  ipcMain.handle('shell:open', (_, file: string) => {
+    // never launch a program: only documents and folders the user chose
+    if (isRunnable(guard.check(file)))
+      throw new Error('SQLHarbor will not open program files. Open it from Explorer.')
+    return shell.openPath(file)
+  })
   // BLOB editor: load a file into a cell / save a cell to a file (contents travel as base64)
   ipcMain.handle('dialog:readFile', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender)!
@@ -160,8 +205,32 @@ function registerIpc(): void {
   })
 }
 
+process.on('uncaughtException', (err) => log('error', `main: ${err.stack ?? err.message}`))
+process.on('unhandledRejection', (r) =>
+  log('error', `main (promise): ${r instanceof Error ? (r.stack ?? r.message) : String(r)}`)
+)
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('app.sqlharbor')
+  log('info', `start ${app.getVersion()} (${process.platform})`)
+  // paths picked in dialogs are remembered between runs, so Ctrl+S on a tab restored from a file still works
+  const grantedFile = join(app.getPath('userData'), 'granted-files.json')
+  let before: unknown = []
+  try {
+    before = JSON.parse(readFileSync(grantedFile, 'utf8'))
+  } catch {
+    /* first run */
+  }
+  guard = createPathGuard(
+    Array.isArray(before) ? before.filter((p): p is string => typeof p === 'string') : [],
+    (list) => {
+      try {
+        writeFileSync(grantedFile, JSON.stringify(list))
+      } catch {
+        /* not fatal */
+      }
+    }
+  )
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)

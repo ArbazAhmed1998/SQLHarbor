@@ -10,6 +10,8 @@ SQLHarbor is a desktop client that stores database connections. Please report se
 - Saved passwords, SSH passwords and key passphrases are encrypted with the operating system's key store (Electron `safeStorage`). If the OS cannot encrypt them, they are **not** saved.
 - SQLHarbor sends **no telemetry** and makes no network connection except to the servers (and the SSH/AWS tunnels) you configure.
 - Query results and connection details stay on your machine.
+- The window can only read, write or open files you picked in a file dialog or dropped on it, only web links open in the browser, and the interface runs sandboxed.
+- A log file (Help > Open Logs Folder) records crashes and error messages, never passwords or query text.
 
 ## Supported versions
 

@@ -119,8 +119,28 @@ const api = {
   openPath: (file: string) => call<string>('shell:open', file),
   openFile: (title: string) => call<string>('dialog:openFile', title),
   readFile: () => call<string | null>('dialog:readFile'),
-  saveFile: (base64: string) => call<boolean>('dialog:saveFile', base64)
+  saveFile: (base64: string) => call<boolean>('dialog:saveFile', base64),
+  logError: (message: string): void => ipcRenderer.send('log:error', message),
+  appInfo: () =>
+    call<{ version: string; electron: string; chrome: string; node: string; logs: string }>(
+      'app:info'
+    ),
+  openLogs: () => call<string>('app:openLogs')
 }
+
+// Files the user drops on the window become readable. This runs here (not in the page) and only for real
+// user drops, so a script in the page cannot grant itself access to a file.
+window.addEventListener(
+  'drop',
+  (e) => {
+    if (!e.isTrusted) return
+    const paths = [...(e.dataTransfer?.files ?? [])]
+      .map((f) => webUtils.getPathForFile(f))
+      .filter(Boolean)
+    if (paths.length) ipcRenderer.send('file:grant', paths)
+  },
+  true
+)
 
 export type Api = typeof api
 
