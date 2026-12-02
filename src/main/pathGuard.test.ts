@@ -1,34 +1,40 @@
 import assert from 'node:assert/strict'
+import { join, resolve } from 'node:path'
 import { createPathGuard, isRunnable, isWebUrl } from './pathGuard'
 
+// paths are built with join/resolve so the test means the same on Windows, macOS and Linux
+const root = resolve('guard-test-data')
+const p = (...parts: string[]): string => join(root, ...parts)
+const outside = resolve('guard-test-other', 'secret.ini')
+
 let saved: string[] = []
-const g = createPathGuard(['C:\\data\\old.sql'], (l) => (saved = l))
-assert.ok(g.allowed('C:\\data\\old.sql'), 'a path remembered from an earlier run')
-assert.ok(!g.allowed('C:\\Windows\\win.ini'), 'a path nobody picked')
-assert.throws(() => g.check('C:\\Windows\\win.ini'), /pick in a file dialog/)
+const g = createPathGuard([p('old.sql')], (l) => (saved = l))
+assert.ok(g.allowed(p('old.sql')), 'a path remembered from an earlier run')
+assert.ok(!g.allowed(outside), 'a path nobody picked')
+assert.throws(() => g.check(outside), /pick in a file dialog/)
 assert.throws(() => g.check(undefined))
 assert.throws(() => g.check(''))
-g.grant('C:\\data\\new.csv')
-assert.equal(g.check('C:\\data\\new.csv'), 'C:\\data\\new.csv')
+g.grant(p('new.csv'))
+assert.equal(g.check(p('new.csv')), p('new.csv'))
 assert.ok(
-  saved.includes('C:\\data\\new.csv') && saved.includes('C:\\data\\old.sql'),
+  saved.includes(p('new.csv')) && saved.includes(p('old.sql')),
   'the list is passed on to be saved'
 )
 if (process.platform === 'win32')
-  assert.ok(g.allowed('c:\\DATA\\NEW.csv'), 'Windows paths ignore case')
+  assert.ok(g.allowed(p('NEW.csv').toUpperCase()), 'Windows paths ignore case')
 assert.ok(
-  !g.allowed('C:\\data\\..\\Windows\\win.ini'),
+  !g.allowed(join(root, '..', 'guard-test-other', 'secret.ini')),
   'a ".." path resolves to somewhere nobody picked'
 )
 assert.ok(
-  g.allowed('C:\\data\\x\\..\\new.csv'),
+  g.allowed(join(root, 'x', '..', 'new.csv')),
   'a ".." path that lands on a picked file is the same file'
 )
 
 const small = createPathGuard([], () => {}, 2)
-small.grant('/a', '/b', '/c')
+small.grant(p('a'), p('b'), p('c'))
 assert.ok(
-  !small.allowed('/a') && small.allowed('/b') && small.allowed('/c'),
+  !small.allowed(p('a')) && small.allowed(p('b')) && small.allowed(p('c')),
   'the oldest grant is dropped past the limit'
 )
 
