@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Status bar no longer labels ClickHouse servers as MySQL.
+
 ## 0.1.0 (unreleased)
 
 First public-preview line, started from the private MyYog 1.1.10 code base.
