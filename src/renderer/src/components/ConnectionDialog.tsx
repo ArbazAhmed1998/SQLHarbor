@@ -268,6 +268,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
                   advanced: 'Advanced'
                 }[t]
               }
+              {t === 'ssm' && <span className="soon">Coming soon</span>}
             </button>
           ))}
         </div>
@@ -282,7 +283,10 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
                   onChange={(e) => setKind(e.target.value as 'mysql' | 'clickhouse')}
                 >
                   <option value="mysql">MySQL / MariaDB</option>
-                  <option value="clickhouse">ClickHouse (HTTP)</option>
+                  {/* coming soon: still selectable for a connection that already uses it */}
+                  <option value="clickhouse" disabled={cur.kind !== 'clickhouse'}>
+                    ClickHouse (HTTP) - coming soon
+                  </option>
                 </select>
               </label>
               <label className="row">
@@ -504,11 +508,13 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
           )}
           {tab === 'ssm' && (
             <>
+              <p className="hint">AWS SSM tunneling is coming soon.</p>
               <label className="row check">
                 <span />
                 <input
                   type="checkbox"
                   checked={ssmo.enabled}
+                  disabled={!ssmo.enabled}
                   onChange={(e) => setSsm('enabled', e.target.checked)}
                 />
                 Use AWS SSM Tunneling

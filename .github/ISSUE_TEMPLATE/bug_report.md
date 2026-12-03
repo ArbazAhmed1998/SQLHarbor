@@ -14,7 +14,7 @@ about: Something does not work as expected
 **Environment**
 - SQLHarbor version:
 - OS:
-- Server (MySQL / MariaDB / ClickHouse and version):
-- Connection type (direct / SSH / SSL / AWS SSM):
+- Server (MySQL / MariaDB and version):
+- Connection type (direct / SSH / SSL):
 
 Please do not paste passwords, host names you want to keep private, or query results with personal data.

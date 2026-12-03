@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- ClickHouse and AWS SSM tunnels are marked "coming soon" in the connection dialog and cannot be chosen for new connections. Saved connections that already use them keep working.
+
 ## 0.1.1
 
 - Status bar no longer labels ClickHouse servers as MySQL.
@@ -8,8 +12,8 @@
 
 First public-preview line, started from the private MyYog 1.1.10 code base.
 
-- Desktop SQL client for MySQL, MariaDB and ClickHouse: query editor, object browser, editable results grid, table designer, import/export, backup/restore, transactions.
-- SSH, SSL and AWS SSM tunnels (AWS SSM and ClickHouse are beta).
+- Desktop SQL client for MySQL and MariaDB: query editor, object browser, editable results grid, table designer, import/export, backup/restore, transactions.
+- SSH and SSL tunnels (ClickHouse and AWS SSM tunnels are coming soon).
 - New design with light and dark themes.
 - Renamed to SQLHarbor, MIT licence, no telemetry.
 - Hardening: file access limited to files you pick or drop, external links limited to http(s), sandboxed window, owner-only connections file, SSL warnings in the connection dialog.

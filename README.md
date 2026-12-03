@@ -1,11 +1,11 @@
 # SQLHarbor
 
-A fast, keyboard-friendly desktop client for **MySQL, MariaDB and ClickHouse**. Free and open source (MIT), no telemetry, no account.
+A fast, keyboard-friendly desktop client for **MySQL and MariaDB** (ClickHouse coming soon). Free and open source (MIT), no telemetry, no account.
 
 - Query editor with autocomplete, formatting and multiple result sets
 - Object browser, editable results grid, table designer, indexes and foreign keys
 - Import and export (CSV, JSON, HTML, XML, SQL), backup and restore, copy databases between servers
-- SSH, SSL and AWS SSM tunnels (AWS SSM and ClickHouse support are **beta**)
+- SSH and SSL tunnels (ClickHouse and AWS SSM tunnels are **coming soon**)
 - Light and dark themes, saved connections encrypted with your operating system's key store
 
 > Status: pre-release (0.x). Windows is the tested platform; Linux builds are produced but lightly tested; macOS is not supported yet.
