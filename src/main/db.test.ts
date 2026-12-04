@@ -110,11 +110,12 @@ assert.equal(await db.tableCount(id, 'testdb', 'people'), 2)
 assert.deepEqual((await db.allColumns(id, 'testdb')).people.slice(0, 2), ['id', 'name'])
 
 // cancel a long query from a second connection
-const slow = db.query(id, 'SELECT SLEEP(20)')
+// the handler is attached at once: MariaDB can end the statement before the cancel call returns
+const slow = db.query(id, 'SELECT SLEEP(20)').catch((e: Error) => e)
 await new Promise((res) => setTimeout(res, 500))
 await db.cancel(id)
 // SLEEP returns 1 when interrupted on MySQL (BIGINT -> string); MariaDB ends the statement with error 1317
-const slowRes = await slow.catch((e: Error) => e)
+const slowRes = await slow
 if (slowRes instanceof Error) assert.match(slowRes.message, /interrupted/i)
 else assert.deepEqual((slowRes.results[0] as ResultSet).rows[0], ['1'])
 // grid edits: insert / update (by primary key) / delete, NULL, DEFAULT, binary
