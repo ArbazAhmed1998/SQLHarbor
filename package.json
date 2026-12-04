@@ -1,6 +1,6 @@
 {
   "name": "sqlharbor",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "A fast, keyboard-friendly desktop client for MySQL and MariaDB",
   "main": "./out/main/index.js",
   "author": "SQLHarbor contributors",

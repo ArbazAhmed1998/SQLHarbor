@@ -46,11 +46,21 @@ type Tab = 'mysql' | 'ssh' | 'ssm' | 'ssl' | 'advanced'
 interface Props {
   onConnect: (cfg: ConnConfig, info: SessionInfo) => void
   onCancel: () => void
+  /** start on this saved connection (from the Welcome page) */
+  initialId?: string
+  /** open the Import file chooser straight away (from the Welcome page) */
+  importOnOpen?: boolean
 }
 
-export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Element {
+export function ConnectionDialog({
+  onConnect,
+  onCancel,
+  initialId,
+  importOnOpen
+}: Props): React.JSX.Element {
   useEscape(onCancel)
   const [conns, setConns] = useState<ConnConfig[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [cur, setCur] = useState<ConnConfig>(newConfig())
   const [tab, setTab] = useState<Tab>('mysql')
   const [busy, setBusy] = useState(false)
@@ -59,9 +69,10 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
   useEffect(() => {
     window.api.listConnections().then((list) => {
       setConns(list)
-      const last = localStorage.getItem('lastConnection')
+      const last = initialId ?? localStorage.getItem('lastConnection')
       const pick = list.find((c) => c.id === last) ?? list[0]
       if (pick) setCur(pick)
+      setLoaded(true)
     })
   }, [])
 
@@ -139,7 +150,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
     await window.api.writeText(file, JSON.stringify([safe], null, 2))
     setMsg({ ok: true, text: `Saved to ${file} (without passwords)` })
   }
-  const importDetails = async (): Promise<void> => {
+  const importDetails = async (base = conns): Promise<void> => {
     const file = await window.api.openAny('Import connection details', 'json,ini')
     if (!file) return
     try {
@@ -157,7 +168,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
         ssh: { ...DEFAULT_SSH, ...c.ssh, password: '', passphrase: '' },
         ssm: { ...DEFAULT_SSM, ...c.ssm }
       }))
-      const next = [...conns, ...list]
+      const next = [...base, ...list]
       await persist(next)
       setCur(list[0])
       setMsg({
@@ -170,6 +181,13 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
       setMsg({ ok: false, text: 'Could not import: ' + (e as Error).message })
     }
   }
+  // opened by "Import from SQLyog" on the Welcome page: choose the file once the saved list is here
+  useEffect(() => {
+    if (!loaded || !importOnOpen) return
+    const t = setTimeout(() => void importDetails(conns), 0)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the saved list has been read
+  }, [loaded])
 
   const attempt = async (connect: boolean): Promise<void> => {
     setBusy(true)
@@ -259,7 +277,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
           >
             Export…
           </button>
-          <button onClick={importDetails} title="Add connections from a SQLHarbor export or from SQLyog (sqlyog.ini in %APPDATA%\SQLyog)">
+          <button onClick={() => importDetails()} title="Add connections from a SQLHarbor export or from SQLyog (sqlyog.ini in %APPDATA%\SQLyog)">
             Import…
           </button>
         </div>

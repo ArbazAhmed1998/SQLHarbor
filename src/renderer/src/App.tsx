@@ -3,6 +3,7 @@ import type { ConnConfig, SessionInfo } from '../../shared/types'
 import { AskHost, ask, askConfirm, askPassword, tell } from './components/Ask'
 import { Icon } from './components/Icon'
 import { ConnectionDialog } from './components/ConnectionDialog'
+import { Welcome } from './components/Welcome'
 import { confirmDiscard } from './components/DataGrid'
 import { ContextMenu, type MenuItem, type MenuState } from './components/ContextMenu'
 import { OrganizeFavoritesDialog, PreferencesDialog, type Favorite } from './components/MoreDialogs'
@@ -143,6 +144,8 @@ function App(): React.JSX.Element {
   const [conns, setConns] = useState<Conn[]>([])
   const [active, setActive] = useState('')
   const [dialog, setDialog] = useState(false)
+  // how the Connect dialog was opened from the Welcome page
+  const [dialogFrom, setDialogFrom] = useState<{ id?: string; importNow?: boolean }>({})
   const [starting, setStarting] = useState(true)
   const [favorites, setFavorites] = useState<Favorite[]>([])
   const [modal, setModal] = useState<'prefs' | 'favorites' | null>(null)
@@ -185,7 +188,6 @@ function App(): React.JSX.Element {
     if (!rest.length) {
       // the user closed their last connection on purpose: that is an empty session, not a lost one
       if (!pending.current.size) window.api.saveSettings('session', { conns: [], active: 0 })
-      setDialog(true)
     }
   }
 
@@ -278,13 +280,11 @@ function App(): React.JSX.Element {
     // startup: favorites, and the last session if Preferences say so
     window.api.loadSettings<Favorite[]>('favorites').then((f) => setFavorites(f ?? []))
     ;(async () => {
-      let restored = 0
       if (getPrefs().restoreSession) {
         const s = await window.api.loadSettings<SessionFile>('session').catch(() => null)
-        if (s?.conns?.length) restored = await restoreSession(s, () => setStarting(false))
+        if (s?.conns?.length) await restoreSession(s, () => setStarting(false))
       }
       setStarting(false)
-      if (!restored) setDialog(true)
     })()
   }, [])
 
@@ -702,21 +702,37 @@ function App(): React.JSX.Element {
             }))}
         />
       ))}
-      {!conns.length && !dialog && (
-        <div className="empty big">
-          {starting ? 'Restoring the last session…' : 'Press Ctrl+M to connect to a MySQL server.'}
-        </div>
+      {!conns.length && (
+        <Welcome
+          starting={starting}
+          refresh={dialog}
+          onNew={() => setDialog(true)}
+          onOpenSaved={(id) => {
+            setDialogFrom({ id })
+            setDialog(true)
+          }}
+          onImportSqlyog={() => {
+            setDialogFrom({ importNow: true })
+            setDialog(true)
+          }}
+        />
       )}
 
       {dialog && (
         <ConnectionDialog
-          onCancel={() => setDialog(false)}
+          initialId={dialogFrom.id}
+          importOnOpen={dialogFrom.importNow}
+          onCancel={() => {
+            setDialog(false)
+            setDialogFrom({})
+          }}
           onConnect={(cfg, info) => {
             const restore = pending.current.get(cfg.id)
             pending.current.delete(cfg.id)
             setConns((cs) => [...cs, { cfg, info, restore }])
             setActive(info.sessionId)
             setDialog(false)
+            setDialogFrom({})
           }}
         />
       )}

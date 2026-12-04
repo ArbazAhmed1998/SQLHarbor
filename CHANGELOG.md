@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- A welcome page replaces the blank window when no connection is open: New connection, Import from SQLyog, your saved connections (click one to open its dialog) and a few tips.
+- The Connect dialog no longer opens by itself at startup or after the last connection is closed (Ctrl+M still opens it).
+
 ## 0.1.5
 
 - Export As: real Excel (.xlsx) files. Numbers, dates and times are stored as such (not text), the column names are bold and stay in view, and big tables stream to the file. One sheet holds at most 1,048,575 rows; the file says so if the result is longer.
