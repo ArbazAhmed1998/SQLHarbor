@@ -18,6 +18,7 @@ export function DuplicateTableDialog(p: Props): React.JSX.Element {
   const [cols, setCols] = useState<ColumnInfo[]>([])
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [indexes, setIndexes] = useState(true)
+  const [foreignKeys, setForeignKeys] = useState(true)
   const [triggers, setTriggers] = useState(false)
   const [data, setData] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -51,6 +52,7 @@ export function DuplicateTableDialog(p: Props): React.JSX.Element {
         // keep the table's column order
         columns: all ? [] : cols.map((c) => c.name).filter((c) => checked.has(c)),
         indexes,
+        foreignKeys,
         triggers,
         data
       })
@@ -105,6 +107,14 @@ export function DuplicateTableDialog(p: Props): React.JSX.Element {
         <label>
           <input type="checkbox" checked={indexes} onChange={(e) => setIndexes(e.target.checked)} />{' '}
           With indexes
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={foreignKeys}
+            onChange={(e) => setForeignKeys(e.target.checked)}
+          />{' '}
+          With foreign keys
         </label>
         <label>
           <input

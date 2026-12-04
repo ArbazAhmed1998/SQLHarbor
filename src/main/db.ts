@@ -1,4 +1,5 @@
 import * as ch from './clickhouse'
+import { duplicateForeignKeys } from '../shared/ddl'
 import * as ssm from './ssm'
 import mysql from 'mysql2/promise'
 import type { Connection, ConnectionOptions, FieldPacket, ResultSetHeader } from 'mysql2/promise'
@@ -639,8 +640,8 @@ const COLUMN_LINE = new RegExp(`^\\s*(${IDENT})\\s`)
 
 /**
  * Builds the CREATE TABLE for SQLyog's "Duplicate Table Structure/Data" from SHOW CREATE TABLE output,
- * keeping only the chosen columns and (optionally) indexes. Foreign keys are not copied because their
- * names must be unique in the schema; CHECK constraints lose their names for the same reason.
+ * keeping only the chosen columns and (optionally) indexes. Foreign keys are added afterwards by
+ * duplicateForeignKeys (their names must be unique in the schema); CHECK constraints lose their names for the same reason.
  */
 export function duplicateDdl(ddl: string, db: string, o: DuplicateOptions): string {
   const lines = ddl.split('\n')
@@ -733,6 +734,16 @@ export async function duplicateTable(
     await exec(
       `INSERT INTO ${q(db)}.${q(o.newName)} (${cols}) SELECT ${cols} FROM ${q(db)}.${q(table)}`
     )
+  }
+  if (o.foreignKeys) {
+    // after the data, so the copy is never checked row by row (and a key that refers to the table itself works)
+    for (const sql of duplicateForeignKeys(ddl, db, table, o.newName, o.columns)) {
+      try {
+        await exec(sql)
+      } catch (e) {
+        throw new Error(`The table was copied, but a foreign key could not be added: ${(e as Error).message}`, { cause: e })
+      }
+    }
   }
   if (o.triggers) {
     const names = await column(

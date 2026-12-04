@@ -7,7 +7,14 @@ import { join } from 'node:path'
 import { strFromU8, unzipSync } from 'fflate'
 import * as db from './db'
 import * as tools from './tools'
-import { alterTableSql, createTableSql, emptyColumn, type TableDef } from '../shared/ddl'
+import {
+  alterTableSql,
+  binaryCollation,
+  createTableSql,
+  emptyColumn,
+  isBinaryColumn,
+  type TableDef
+} from '../shared/ddl'
 import { DEFAULT_EXPORT } from '../shared/exportFormat'
 import { DEFAULT_SSH, type ConnConfig, type ResultSet } from '../shared/types'
 
@@ -152,6 +159,33 @@ assert.equal(def2.options.comment, 'changed')
 assert.deepEqual(alterTableSql(def2, structuredClone(def2)), [])
 assert.match(await tools.objectDdl(id, 'table', 'testdb', 'des_t'), /CREATE TABLE `des_t`/)
 assert.ok((await tools.serverLists(id)).engines.includes('InnoDB'))
+
+// the designer's Binary flag: a _bin collation, written, read back and cleared again
+await db.query(id, 'DROP TABLE IF EXISTS bin_t')
+await db.query(id, 'CREATE TABLE bin_t (id INT PRIMARY KEY, n VARCHAR(20), num INT)')
+await db.query(id, "INSERT INTO bin_t VALUES (1, 'abc', 1), (2, 'ABC', 2)")
+const countAbc = async (): Promise<number> =>
+  Number((await rows("SELECT COUNT(*) FROM bin_t WHERE n = 'ABC'"))[0][0])
+assert.equal(await countAbc(), 2, 'a case-insensitive column matches both')
+const binLists = await tools.serverLists(id)
+const setBinary = async (on: boolean): Promise<TableDef> => {
+  const before = await tools.tableDef(id, 'testdb', 'bin_t')
+  const after = structuredClone(before)
+  after.columns[1].collation = binaryCollation(after.columns[1], after.options, binLists, on)
+  for (const stmt of alterTableSql(before, after)) await db.query(id, stmt)
+  return tools.tableDef(id, 'testdb', 'bin_t')
+}
+let bin = await tools.tableDef(id, 'testdb', 'bin_t')
+assert.ok(!isBinaryColumn(bin.columns[1], bin.options))
+assert.ok(!isBinaryColumn(bin.columns[2], bin.options), 'an INT is never binary')
+bin = await setBinary(true)
+assert.ok(isBinaryColumn(bin.columns[1], bin.options), 'read back as binary: ' + bin.columns[1].collation)
+assert.equal(await countAbc(), 1, 'a binary column is case sensitive')
+bin = await setBinary(false)
+assert.ok(!isBinaryColumn(bin.columns[1], bin.options))
+assert.equal(bin.columns[1].collation, '', 'cleared: it inherits the table again')
+assert.equal(await countAbc(), 2)
+await db.query(id, 'DROP TABLE bin_t')
 
 // ---- export: every row streamed to a file ----
 await db.query(id, 'DROP TABLE IF EXISTS exp_t')

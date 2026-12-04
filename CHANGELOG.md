@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+- Table Designer: a Binary? checkbox for text columns (CHAR, VARCHAR, TEXT, ENUM, SET). It sets or clears the _bin collation of the column's charset, so comparisons become case and accent sensitive; existing binary columns show it ticked.
+- Duplicate Table: new With foreign keys option (on by default). The copy gets the original's foreign keys with the same ON DELETE / ON UPDATE rules, added after the data is copied; a key that refers to the table itself points at the copy, and a key with a column you did not copy is left out.
+
 ## 0.1.7
 
 - Autocomplete knows over 200 MySQL functions with their signature and a short description (DATE_FORMAT(date, format)); accepting one fills in the arguments as tab stops.

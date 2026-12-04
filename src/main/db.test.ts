@@ -228,6 +228,56 @@ await assert.rejects(
   db.duplicateTable(id, 'testdb', 'dup_src', { ...full, newName: 'dup_full' }),
   /already exists/
 )
+
+// Duplicate Table with foreign keys: same rules, added after the data, a self reference follows the copy
+await db.query(id, 'DROP TABLE IF EXISTS dup_fk_copy, dup_fk_part, dup_fk, dup_pair')
+await db.query(id, 'CREATE TABLE dup_pair (a INT, b INT, PRIMARY KEY (a, b))')
+await db.query(id, 'INSERT INTO dup_pair VALUES (1, 1)')
+await db.query(
+  id,
+  `CREATE TABLE dup_fk (
+    id INT PRIMARY KEY, p INT, a INT, b INT, boss INT,
+    CONSTRAINT fk_one FOREIGN KEY (p) REFERENCES dup_parent (id) ON DELETE CASCADE ON UPDATE SET NULL,
+    CONSTRAINT fk_two FOREIGN KEY (a, b) REFERENCES dup_pair (a, b),
+    CONSTRAINT fk_self FOREIGN KEY (boss) REFERENCES dup_fk (id)
+  )`
+)
+await db.query(id, 'INSERT INTO dup_fk VALUES (1, 1, 1, 1, NULL), (2, 1, 1, 1, 1)')
+const fkRows = async (t: string): Promise<unknown[][]> =>
+  (
+    (await db.query(
+      id,
+      `SELECT CONSTRAINT_NAME, REFERENCED_TABLE_NAME, DELETE_RULE, UPDATE_RULE
+         FROM information_schema.REFERENTIAL_CONSTRAINTS
+        WHERE CONSTRAINT_SCHEMA = 'testdb' AND TABLE_NAME = '${t}' ORDER BY REFERENCED_TABLE_NAME`
+    )).results[0] as ResultSet
+  ).rows
+await db.duplicateTable(id, 'testdb', 'dup_fk', { ...full, triggers: false, foreignKeys: true, newName: 'dup_fk_copy' })
+const copied = await fkRows('dup_fk_copy')
+assert.deepEqual(
+  copied.map((r) => [r[1], r[2], r[3]]),
+  [
+    ['dup_fk_copy', 'NO ACTION', 'NO ACTION'], // the self reference now points at the copy
+    ['dup_pair', 'NO ACTION', 'NO ACTION'],
+    ['dup_parent', 'CASCADE', 'SET NULL']
+  ]
+)
+assert.ok(copied.every((r) => String(r[0]).startsWith('dup_fk_copy_ibfk_')), 'the server names the new constraints')
+assert.equal(await db.tableCount(id, 'testdb', 'dup_fk_copy'), 2)
+assert.deepEqual((await fkRows('dup_fk')).length, 3, 'the original keeps its keys')
+// without the option, no keys; with only some columns, only the keys that still have all theirs
+await db.duplicateTable(id, 'testdb', 'dup_fk', { ...full, triggers: false, newName: 'dup_fk_part' })
+assert.equal((await fkRows('dup_fk_part')).length, 0)
+await db.query(id, 'DROP TABLE dup_fk_part')
+await db.duplicateTable(id, 'testdb', 'dup_fk', {
+  ...full,
+  triggers: false,
+  foreignKeys: true,
+  columns: ['id', 'p', 'boss'],
+  newName: 'dup_fk_part'
+})
+assert.deepEqual((await fkRows('dup_fk_part')).map((r) => r[1]), ['dup_fk_part', 'dup_parent'])
+await db.query(id, 'DROP TABLE IF EXISTS dup_fk_copy, dup_fk_part, dup_fk, dup_pair')
 assert.equal(
   db.copyTriggerSql(
     'CREATE DEFINER=`root`@`%` TRIGGER `t1` AFTER UPDATE ON `src` FOR EACH ROW SET @x = 1',

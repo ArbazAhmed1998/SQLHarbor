@@ -325,6 +325,85 @@ export function defaultText(raw: string | null, extra: string, nullable: boolean
     : raw
 }
 
+// ---- the Binary flag: MySQL's BINARY attribute on a text column is its charset's `_bin` collation ----
+
+/** Column types the Binary flag applies to. */
+export const BINARY_FLAG_TYPES = /^(char|varchar|tinytext|text|mediumtext|longtext|enum|set)$/i
+
+const isBinCollation = (c: string): boolean => /_bin$/i.test(c)
+
+export interface CharsetLists {
+  charsets: { name: string; collation: string }[]
+  collations: { name: string; charset: string }[]
+}
+
+type TableCharset = Pick<TableOptions, 'charset' | 'collation'>
+
+/** Whether the column compares as binary (case and accent sensitive): its own or inherited collation is a `_bin` one. */
+export function isBinaryColumn(
+  c: Pick<ColumnDef, 'type' | 'charset' | 'collation'>,
+  table: TableCharset
+): boolean {
+  if (!BINARY_FLAG_TYPES.test(c.type.trim())) return false
+  return isBinCollation(c.collation || (c.charset ? '' : table.collation))
+}
+
+/** The column collation that sets (`on`) or clears the Binary flag; '' means "inherit the table's". */
+export function binaryCollation(
+  c: Pick<ColumnDef, 'charset'>,
+  table: TableCharset,
+  lists: CharsetLists,
+  on: boolean
+): string {
+  const charset = c.charset || table.charset
+  if (on) {
+    const bins = lists.collations.filter((x) => x.charset === charset && isBinCollation(x.name))
+    return (bins.find((x) => x.name === `${charset}_bin`) ?? bins[0])?.name ?? `${charset}_bin`
+  }
+  // inheriting is the way back, unless the table itself is binary: then the charset's usual collation
+  if (!c.charset && !isBinCollation(table.collation)) return ''
+  return lists.charsets.find((x) => x.name === charset)?.collation ?? ''
+}
+
+// ---- Duplicate Table: foreign keys ----
+
+const FK_IDENT = '`(?:[^`]|``)+`'
+const unq = (s: string): string => s.slice(1, -1).replace(/``/g, '`')
+
+/**
+ * `ALTER TABLE … ADD FOREIGN KEY` statements that give a copy of a table the foreign keys of the original,
+ * from the lines of its SHOW CREATE TABLE. They are added once the data is in, so the copy never has to
+ * satisfy them row by row. A key is left out when one of its columns is not copied; one that refers to the
+ * original table itself is pointed at the copy. The constraints get no name, so the server makes unique ones.
+ */
+export function duplicateForeignKeys(
+  ddl: string,
+  db: string,
+  table: string,
+  newName: string,
+  columns: string[]
+): string[] {
+  const out: string[] = []
+  for (const line of ddl.split('\n')) {
+    const m = new RegExp(
+      `^\\s*(?:CONSTRAINT\\s+${FK_IDENT}\\s+)?FOREIGN KEY\\s*\\(([^)]*)\\)\\s*REFERENCES\\s+((?:${FK_IDENT}\\.)?${FK_IDENT})\\s*(.*?),?\\s*$`,
+      'i'
+    ).exec(line)
+    if (!m) continue
+    const own = [...m[1].matchAll(new RegExp(FK_IDENT, 'g'))].map((x) => unq(x[0]))
+    if (columns.length && !own.every((c) => columns.includes(c))) continue
+    const parts = m[2].split(new RegExp(`(?<=${FK_IDENT})\\.(?=${FK_IDENT})`)).map(unq)
+    const refTable = parts[parts.length - 1]
+    const refDb = parts.length > 1 ? parts[0] : db
+    const selfRef = refTable === table && refDb === db
+    const target = selfRef ? `${q(db)}.${q(newName)}` : parts.map(q).join('.')
+    out.push(
+      `ALTER TABLE ${q(db)}.${q(newName)} ADD FOREIGN KEY (${own.map(q).join(', ')}) REFERENCES ${target} ${m[3]}`.trim()
+    )
+  }
+  return out
+}
+
 export const emptyColumn = (): ColumnDef => ({
   origName: '',
   name: '',

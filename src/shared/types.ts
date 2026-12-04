@@ -175,6 +175,8 @@ export interface DuplicateOptions {
   /** columns to copy; all when empty */
   columns: string[]
   indexes: boolean
+  /** give the copy the foreign keys of the original (added after the data is copied) */
+  foreignKeys?: boolean
   triggers: boolean
   data: boolean
 }

@@ -3,10 +3,13 @@ import { CloseX } from './CloseX'
 import { askConfirm } from './Ask'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  BINARY_FLAG_TYPES,
   NO_LENGTH,
   alterTableSql,
+  binaryCollation,
   createTableSql,
   emptyColumn,
+  isBinaryColumn,
   type ColumnDef,
   type ForeignKeyDef,
   type IndexDef,
@@ -433,6 +436,7 @@ export function TableDesigner(p: Props): React.JSX.Element {
                       <th>Unsigned?</th>
                       <th>Auto Incr?</th>
                       <th>Zerofill?</th>
+                      <th title="Case and accent sensitive comparisons (the column gets the _bin collation of its charset)">Binary?</th>
                       <th>Comment</th>
                     </tr>
                   </thead>
@@ -525,6 +529,17 @@ export function TableDesigner(p: Props): React.JSX.Element {
                             type="checkbox"
                             checked={col.zerofill}
                             onChange={(e) => setCol(i, 'zerofill', e.target.checked)}
+                          />
+                        </td>
+                        <td className="chk">
+                          <input
+                            type="checkbox"
+                            checked={isBinaryColumn(col, def.options)}
+                            disabled={!BINARY_FLAG_TYPES.test(col.type.trim()) || !lists}
+                            onChange={(e) =>
+                              lists &&
+                              setCol(i, 'collation', binaryCollation(col, def.options, lists, e.target.checked))
+                            }
                           />
                         </td>
                         <td>
