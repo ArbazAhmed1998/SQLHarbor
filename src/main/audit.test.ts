@@ -49,7 +49,12 @@ const dump = {
 await db.query(id, 'DROP TABLE IF EXISTS qa_bk')
 await db.query(id, 'CREATE TABLE qa_bk (id INT PRIMARY KEY, v VARCHAR(10))')
 await db.query(id, "INSERT INTO qa_bk VALUES (3, 'c'), (1, 'a'), (2, 'b')")
-const isolation = String((await rows('SELECT @@SESSION.transaction_isolation'))[0][0])
+// the variable is tx_isolation on MariaDB before 11.1
+const isolationNow = async (): Promise<string> =>
+  String(
+    (await rows('SELECT @@SESSION.transaction_isolation').catch(() => rows('SELECT @@SESSION.tx_isolation')))[0][0]
+  )
+const isolation = await isolationNow()
 for (const opt of [
   { singleTransaction: true },
   { lockTables: true },
@@ -58,7 +63,7 @@ for (const opt of [
   const f = join(tmp, 'bk-' + Object.keys(opt).join('-') + '.sql')
   await tools.dumpDatabase(id, 'testdb', { ...dump, ...opt, tables: ['qa_bk'] }, f, () => {})
   assert.match(readFileSync(f, 'utf8'), /INSERT INTO `qa_bk`/)
-  assert.equal(String((await rows('SELECT @@SESSION.transaction_isolation'))[0][0]), isolation)
+  assert.equal(await isolationNow(), isolation)
   // would fail while the tables were still locked / a transaction were still open
   await db.query(id, "INSERT INTO qa_bk VALUES (100, 'x')")
   await db.query(id, 'DELETE FROM qa_bk WHERE id = 100')

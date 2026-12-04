@@ -58,8 +58,10 @@ await db.query(
 )
 // a huge SELECT is read only up to the cap; the server stops sending and the session stays usable
 {
+  // n rows without WITH RECURSIVE, which MySQL 5.7 does not have: digits cross-joined up to 10,000
+  const digits = '(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)'
   const gen = (n: number): string =>
-    `SELECT n FROM (WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < ${n}) SELECT n FROM s) t`
+    `SELECT n FROM (SELECT a.d + b.d * 10 + c.d * 100 + e.d * 1000 + 1 AS n FROM ${digits} a, ${digits} b, ${digits} c, ${digits} e) t WHERE n <= ${n} ORDER BY n`
   const was = { ...db.resultCap }
   db.resultCap.rows = 100
   const big = (await db.query(id, gen(1000))).results[0] as ResultSet
@@ -77,7 +79,8 @@ await db.query(
     .results[0] as ResultSet
   assert.ok(wide.truncated && wide.rows.length < 100, 'cut by size')
   db.resultCap.chars = was.chars
-  assert.equal(((await db.query(id, 'SELECT 7')).results[0] as ResultSet).rows[0][0], '7')
+  // a BIGINT literal is a string on MySQL; MariaDB types a small literal as INT and sends a number
+  assert.equal(String(((await db.query(id, 'SELECT 7')).results[0] as ResultSet).rows[0][0]), '7')
 }
 let r = await db.query(id, 'SELECT id, name, born, avatar, meta FROM people ORDER BY id')
 assert.equal(r.database, 'testdb')
@@ -110,8 +113,10 @@ assert.deepEqual((await db.allColumns(id, 'testdb')).people.slice(0, 2), ['id', 
 const slow = db.query(id, 'SELECT SLEEP(20)')
 await new Promise((res) => setTimeout(res, 500))
 await db.cancel(id)
-const slowRes = await slow
-assert.deepEqual((slowRes.results[0] as ResultSet).rows[0], ['1']) // SLEEP returns 1 when interrupted (BIGINT -> string)
+// SLEEP returns 1 when interrupted on MySQL (BIGINT -> string); MariaDB ends the statement with error 1317
+const slowRes = await slow.catch((e: Error) => e)
+if (slowRes instanceof Error) assert.match(slowRes.message, /interrupted/i)
+else assert.deepEqual((slowRes.results[0] as ResultSet).rows[0], ['1'])
 // grid edits: insert / update (by primary key) / delete, NULL, DEFAULT, binary
 await db.query(id, 'DROP TABLE IF EXISTS edits, edits_copy, edits_nokey')
 await db.query(
@@ -164,6 +169,7 @@ assert.equal(
 assert.equal(await db.tableCount(id, 'testdb', 'edits_nokey', 'a = 1'), 2)
 
 // Duplicate Table: indexes, FK skipped, CHECK renamed, generated column, triggers, column subset
+await db.query(id, 'DROP TABLE IF EXISTS dup_fk_copy, dup_fk_part, dup_fk, dup_pair') // left by a failed earlier run
 await db.query(id, 'DROP TABLE IF EXISTS dup_src, dup_full, dup_struct, dup_part, dup_parent')
 await db.query(id, 'CREATE TABLE dup_parent (id INT PRIMARY KEY)')
 await db.query(id, 'INSERT INTO dup_parent VALUES (1)')
@@ -255,7 +261,8 @@ const fkRows = async (t: string): Promise<unknown[][]> =>
 await db.duplicateTable(id, 'testdb', 'dup_fk', { ...full, triggers: false, foreignKeys: true, newName: 'dup_fk_copy' })
 const copied = await fkRows('dup_fk_copy')
 assert.deepEqual(
-  copied.map((r) => [r[1], r[2], r[3]]),
+  // MySQL 5.7 and MariaDB call the default rule RESTRICT: the same behaviour as NO ACTION
+  copied.map((r) => [r[1], ...[r[2], r[3]].map((x) => (x === 'RESTRICT' ? 'NO ACTION' : x))]),
   [
     ['dup_fk_copy', 'NO ACTION', 'NO ACTION'], // the self reference now points at the copy
     ['dup_pair', 'NO ACTION', 'NO ACTION'],

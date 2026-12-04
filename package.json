@@ -1,6 +1,6 @@
 {
   "name": "sqlharbor",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "A fast, keyboard-friendly desktop client for MySQL and MariaDB",
   "main": "./out/main/index.js",
   "author": "SQLHarbor contributors",
@@ -25,6 +25,7 @@
     "build:mac": "electron-vite build && electron-builder --mac --arm64",
     "build:linux": "electron-vite build && electron-builder --linux",
     "test": "node --import ./scripts/ts-resolve.mjs src/shared/sqlsplit.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/ddl.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/exportFormat.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/csv.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/sqlyogIni.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/history.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/sqlContext.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/users.test.ts && node --import ./scripts/ts-resolve.mjs src/renderer/src/gridFormat.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/chunk.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/tx.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/filter.test.ts && node --import ./scripts/ts-resolve.mjs src/shared/risky.test.ts && node --import ./scripts/ts-resolve.mjs src/main/pathGuard.test.ts && node --import ./scripts/ts-resolve.mjs src/main/xlsx.test.ts",
+    "test:mysql": "node --import ./scripts/ts-resolve.mjs src/main/db.test.ts && node --import ./scripts/ts-resolve.mjs src/main/tools.test.ts && node --import ./scripts/ts-resolve.mjs src/main/templates.test.ts && node --import ./scripts/ts-resolve.mjs src/main/phase4.test.ts && node --import ./scripts/ts-resolve.mjs src/main/qafixes.test.ts && node --import ./scripts/ts-resolve.mjs src/main/audit.test.ts",
     "test:db": "node --import ./scripts/ts-resolve.mjs src/main/db.test.ts && node --import ./scripts/ts-resolve.mjs src/main/tools.test.ts && node --import ./scripts/ts-resolve.mjs src/main/templates.test.ts && node --import ./scripts/ts-resolve.mjs src/main/phase4.test.ts && node --import ./scripts/ts-resolve.mjs src/main/qafixes.test.ts && node --import ./scripts/ts-resolve.mjs src/main/audit.test.ts && CH_TEST_PW=chpw node --import ./scripts/ts-resolve.mjs src/main/clickhouse.test.ts && CH_TEST_PW=chpw node --import ./scripts/ts-resolve.mjs src/main/ssm.test.ts"
   },
   "dependencies": {

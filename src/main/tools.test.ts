@@ -107,8 +107,15 @@ assert.deepEqual(
   [],
   'loading then saving unchanged is a no-op'
 )
+// MariaDB and MySQL 5.7 keep the display width of integer types (int(11)); MySQL 8 does not
+const widths = /mariadb|^5\./i.test(String((await rows('SELECT VERSION()'))[0][0]))
 assert.deepEqual(
-  def.columns.map((c) => [c.name, c.type, c.length, c.default]),
+  def.columns.map((c) => [
+    c.name,
+    c.type,
+    widths && /^(tiny|small|medium|big)?int$/.test(c.type) ? '' : c.length,
+    c.default
+  ]),
   [
     ['id', 'int', '', ''],
     ['code', 'char', '3', 'abc'],

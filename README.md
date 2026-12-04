@@ -1,6 +1,6 @@
 # SQLHarbor
 
-A fast, keyboard-friendly desktop client for **MySQL and MariaDB** (ClickHouse coming soon). Free and open source (MIT), no telemetry, no account.
+A fast, keyboard-friendly desktop client for **MySQL and MariaDB** (5.7 to 9.x; see [Supported servers](#supported-servers)). ClickHouse is coming soon. Free and open source (MIT), no telemetry, no account.
 
 - Query editor with autocomplete, formatting and multiple result sets
 - Object browser, editable results grid, table designer, indexes and foreign keys
@@ -78,6 +78,21 @@ Processlist, status and variables, Copy Database/Table(s) To Different Host, and
 Table menus.
 
 Saved connections live in `%APPDATA%/SQLHarbor/connections.json`; passwords are encrypted with the OS key store (Electron `safeStorage`).
+
+## Supported servers
+
+SQLHarbor runs its database test suite (connect, query, edit, designer, export, backup and restore, copy, users) on these servers; the table says how each one is covered.
+
+| Server | Coverage |
+| --- | --- |
+| MySQL 8.4 | Every change, in CI |
+| MySQL 8.0 | Every change, in CI. Also used by hand against Amazon RDS / Aurora MySQL 8.0 through SSH and AWS SSM tunnels (connect, browse, query) |
+| MySQL 9.x | Every change, in CI (latest 9 release) |
+| MySQL 5.7 | Every change, in CI. End of life, so no new 5.7-specific work is planned |
+| MariaDB 10.11 and 11.4 | Every change, in CI |
+| Percona Server, TiDB, other MySQL-compatible servers | Not tested. They may work |
+
+The Windows installer is the tested platform. Things the automated tests do not reach: native file dialogs, the tunnels (SSH, AWS SSM) against real servers, and Linux builds.
 
 ## Platforms
 

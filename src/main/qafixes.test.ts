@@ -48,7 +48,7 @@ const dump = {
 const limit = Number((await rows('SELECT @@max_allowed_packet'))[0][0])
 const huge = `SELECT LENGTH('${'x'.repeat(limit + 10)}')`
 await assert.rejects(db.query(id, huge), /Error Code: 1153/)
-assert.deepEqual(await rows('SELECT 1'), [['1']], 'session still works')
+assert.deepEqual((await rows('SELECT 1')).map((r) => r.map(String)), [['1']], 'session still works') // MariaDB sends a small literal as a number
 
 // Export As SQL leaves generated columns out; XML declares its xsi namespace
 await db.query(id, 'DROP TABLE IF EXISTS qa_gen')

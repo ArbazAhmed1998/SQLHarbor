@@ -304,7 +304,15 @@ export function parseColumnType(
 }
 
 /** information_schema COLUMN_DEFAULT -> the designer's default text. */
-export function defaultText(raw: string | null, extra: string, nullable: boolean): string {
+export function defaultText(
+  raw: string | null,
+  extra: string,
+  nullable: boolean,
+  /** MySQL before 8.0.13: a timestamp/datetime default of CURRENT_TIMESTAMP is the bare text, not DEFAULT_GENERATED */
+  legacyTemporal = false
+): string {
+  if (legacyTemporal && raw !== null && /^(current_timestamp|now|localtime|localtimestamp)(\(\d*\))?$/i.test(raw))
+    return raw
   if (raw === null) return nullable && !/DEFAULT_GENERATED/i.test(extra) ? '' : ''
   if (/DEFAULT_GENERATED/i.test(extra)) {
     if (
@@ -402,6 +410,20 @@ export function duplicateForeignKeys(
     )
   }
   return out
+}
+
+/**
+ * MariaDB's information_schema COLUMN_DEFAULT is an SQL literal ('abc', NULL, current_timestamp(), 5, 1 + 1),
+ * where MySQL gives the bare text (abc). Returns the designer's default text for it.
+ */
+export function mariaDefaultText(raw: string | null): string {
+  if (raw === null || /^null$/i.test(raw)) return ''
+  const text = /^'((?:[^']|'')*)'$/s.exec(raw)
+  if (text) return defaultText(text[1].replace(/''/g, "'"), '', true)
+  const now = /^(?:current_timestamp|now|localtimestamp|localtime)\((\d*)\)$/i.exec(raw)
+  if (now) return now[1] ? `CURRENT_TIMESTAMP(${now[1]})` : 'CURRENT_TIMESTAMP'
+  if (/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(raw) || /^[bx]'[0-9a-f]*'$/i.test(raw)) return raw
+  return /^\(.*\)$/s.test(raw) ? raw : `(${raw})` // an expression default needs its parentheses
 }
 
 export const emptyColumn = (): ColumnDef => ({

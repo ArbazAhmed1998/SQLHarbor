@@ -11,6 +11,7 @@ import { randomUUID } from 'crypto'
 import type { Cell } from '../shared/types'
 import {
   defaultText,
+  mariaDefaultText,
   parseColumnType,
   type ForeignKeyDef,
   type IndexDef,
@@ -45,12 +46,17 @@ async function objects(id: string, sql: string, values: unknown[] = []): Promise
 export async function tableDef(id: string, db: string, table: string): Promise<TableDef> {
   const [t] = await objects(
     id,
-    `SELECT t.ENGINE, t.TABLE_COLLATION, t.TABLE_COMMENT, t.AUTO_INCREMENT, t.ROW_FORMAT, t.CREATE_OPTIONS, c.CHARACTER_SET_NAME AS CHARSET
+    `SELECT t.ENGINE, t.TABLE_COLLATION, t.TABLE_COMMENT, t.AUTO_INCREMENT, t.ROW_FORMAT, t.CREATE_OPTIONS, COALESCE(c.CHARACTER_SET_NAME, SUBSTRING_INDEX(t.TABLE_COLLATION, '_', 1)) AS CHARSET
        FROM information_schema.TABLES t LEFT JOIN information_schema.COLLATIONS c ON c.COLLATION_NAME = t.TABLE_COLLATION
       WHERE t.TABLE_SCHEMA = ? AND t.TABLE_NAME = ?`,
     [db, table]
   )
   if (!t) throw new Error(`Table ${db}.${table} not found.`)
+  const version = (await column(id, 'SELECT VERSION()'))[0] ?? ''
+  const maria = /mariadb/i.test(version)
+  // MySQL before 8.0.13 has no DEFAULT_GENERATED: CURRENT_TIMESTAMP comes as plain text
+  const [major = 0, minor = 0, patch = 0] = (/^(\d+)\.(\d+)\.(\d+)/.exec(version) ?? []).slice(1).map(Number)
+  const legacy = !maria && (major < 8 || (major === 8 && minor === 0 && patch < 13))
   const tableCharset = String(t.CHARSET ?? '')
   const tableCollation = String(t.TABLE_COLLATION ?? '')
   const cols = await objects(
@@ -78,8 +84,21 @@ export async function tableDef(id: string, db: string, table: string): Promise<T
       ...parseColumnType(String(c.COLUMN_TYPE)),
       notNull: !nullable,
       autoIncrement: /auto_increment/i.test(extra),
-      default: generated ? '' : defaultText(c.COLUMN_DEFAULT as string | null, extra, nullable),
-      onUpdate: /on update (\S+)/i.exec(extra)?.[1] ?? '',
+      default: generated
+        ? ''
+        : maria
+          ? mariaDefaultText(c.COLUMN_DEFAULT as string | null)
+          : defaultText(
+              c.COLUMN_DEFAULT as string | null,
+              extra,
+              nullable,
+              legacy && /^(timestamp|datetime)/i.test(String(c.COLUMN_TYPE))
+            ),
+      // MariaDB spells it current_timestamp()
+      onUpdate: (/on update (\S+)/i.exec(extra)?.[1] ?? '').replace(
+        /^current_timestamp\((\d*)\)$/i,
+        (_m, fsp: string) => (fsp ? `CURRENT_TIMESTAMP(${fsp})` : 'CURRENT_TIMESTAMP')
+      ),
       charset,
       collation,
       comment: String(c.COLUMN_COMMENT ?? ''),
@@ -375,6 +394,17 @@ async function generatedColumns(id: string, sql: string): Promise<Set<number>> {
   return skip
 }
 
+/** The session's isolation level. The variable is tx_isolation before MySQL 5.7.20 and MariaDB 11.1. */
+async function isolationLevel(id: string): Promise<string> {
+  for (const v of ['transaction_isolation', 'tx_isolation'])
+    try {
+      return String(((await run(id, `SELECT @@SESSION.${v}`))[0] as Cell[][])[0][0])
+    } catch {
+      // unknown variable: try the other name
+    }
+  return 'REPEATABLE-READ'
+}
+
 /** Names of a statement's result columns and, when it reads one table only, that table (nothing is run). */
 export async function describeQuery(
   id: string,
@@ -573,9 +603,7 @@ export async function dumpDatabase(
   try {
     if (o.flushLogs) await run(id, 'FLUSH LOGS')
     if (o.singleTransaction) {
-      isolation = String(
-        ((await run(id, 'SELECT @@SESSION.transaction_isolation'))[0] as Cell[][])[0][0]
-      ).replace('-', ' ')
+      isolation = (await isolationLevel(id)).replace('-', ' ')
       await run(id, 'SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ')
       await run(id, 'START TRANSACTION WITH CONSISTENT SNAPSHOT')
       snapshot = true
@@ -619,7 +647,7 @@ export async function dumpDatabase(
         // generated columns compute their own values and cannot be inserted
         const cols = await column(
           id,
-          "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND GENERATION_EXPRESSION = '' ORDER BY ORDINAL_POSITION",
+          "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COALESCE(GENERATION_EXPRESSION, '') = '' ORDER BY ORDINAL_POSITION",
           [db, table]
         )
         if (!cols.length) continue

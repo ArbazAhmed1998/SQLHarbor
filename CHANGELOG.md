@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.9
+
+- Tested on more servers: the database tests now run in CI against MySQL 5.7, 8.0, 8.4 and 9 and MariaDB 10.11 and 11.4. The README lists what is covered.
+- MariaDB: Backup Database As SQL Dump and Copy Database no longer write structure without any row data (MariaDB reports no generation expression as NULL).
+- MariaDB: the Table Designer shows column defaults and ON UPDATE correctly (they were quoted twice), and MariaDB 11.4 tables no longer show every column as having its own charset.
+- The status bar no longer puts "MySQL" in front of a MariaDB version.
+- MariaDB 10.11 and MySQL before 5.7.20: backups with a single transaction work (the isolation level variable has another name there).
+- MySQL 5.7: a timestamp or datetime default of CURRENT_TIMESTAMP is read as the function, not as the text.
+
 ## 0.1.8
 
 - Table Designer: a Binary? checkbox for text columns (CHAR, VARCHAR, TEXT, ENUM, SET). It sets or clears the _bin collation of the column's charset, so comparisons become case and accent sensitive; existing binary columns show it ticked.

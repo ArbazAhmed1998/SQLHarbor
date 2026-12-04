@@ -1389,7 +1389,7 @@ export function Workspace({
         <span>
           {cfg.user}@{cfg.host}:{cfg.port}
         </span>
-        <span>{/^ClickHouse/.test(info.serverVersion) ? '' : 'MySQL '}{info.serverVersion}</span>
+        <span>{/^ClickHouse|MariaDB/.test(info.serverVersion) ? '' : 'MySQL '}{info.serverVersion}</span>
         <span>DB: {db || '(none)'}</span>
         {tx.open && <span className="tx-open">⚠ Transaction open</span>}
         {!tx.autocommit && <span className="tx-open">Autocommit off</span>}
