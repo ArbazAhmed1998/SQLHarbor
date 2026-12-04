@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SSH, DEFAULT_SSM, type ConnConfig, type SessionInfo } from '../../../shared/types'
+import { parseSqlyogIni } from '../../../shared/sqlyogIni'
 import { ask, askConfirm } from './Ask'
 import { useEscape } from '../useEscape'
 import { CloseX } from './CloseX'
@@ -139,10 +140,15 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
     setMsg({ ok: true, text: `Saved to ${file} (without passwords)` })
   }
   const importDetails = async (): Promise<void> => {
-    const file = await window.api.openAny('Import connection details', 'json')
+    const file = await window.api.openAny('Import connection details', 'json,ini')
     if (!file) return
     try {
-      const raw = JSON.parse(await window.api.readText(file))
+      const text = await window.api.readText(file)
+      // SQLyog's sqlyog.ini starts with a [section]; anything else is a SQLHarbor export
+      const sq = /^\s*\[/.test(text) ? parseSqlyogIni(text) : null
+      if (sq && !sq.conns.length)
+        throw new Error(sq.skipped.join('; ') || 'no [Connection] sections found')
+      const raw = sq ? sq.conns : JSON.parse(text)
       const list: ConnConfig[] = (Array.isArray(raw) ? raw : [raw]).map((c: ConnConfig) => ({
         ...newConfig(),
         ...c,
@@ -156,10 +162,12 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
       setCur(list[0])
       setMsg({
         ok: true,
-        text: `Imported ${list.length} connection(s). Enter the passwords to connect.`
+        text:
+          `Imported ${list.length} connection(s)${sq ? ' from SQLyog' : ''}. Enter the passwords to connect.` +
+          (sq?.skipped.length ? ` Skipped: ${sq.skipped.join('; ')}.` : '')
       })
     } catch (e) {
-      setMsg({ ok: false, text: 'Not a SQLHarbor connection file: ' + (e as Error).message })
+      setMsg({ ok: false, text: 'Could not import: ' + (e as Error).message })
     }
   }
 
@@ -251,7 +259,7 @@ export function ConnectionDialog({ onConnect, onCancel }: Props): React.JSX.Elem
           >
             Export…
           </button>
-          <button onClick={importDetails} title="Add connections from a file made with Export">
+          <button onClick={importDetails} title="Add connections from a SQLHarbor export or from SQLyog (sqlyog.ini in %APPDATA%\SQLyog)">
             Import…
           </button>
         </div>

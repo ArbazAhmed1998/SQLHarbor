@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Import connections from SQLyog: Import… in the connection dialog now also reads `sqlyog.ini` (host, user, port, database, SSH, SSL, compression, keep-alive). Passwords are not imported. HTTP-tunnel connections are skipped.
+
 ## 0.1.2
 
 - ClickHouse and AWS SSM tunnels are marked "coming soon" in the connection dialog and cannot be chosen for new connections. Saved connections that already use them keep working.

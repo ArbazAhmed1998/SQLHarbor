@@ -137,7 +137,7 @@ function registerIpc(): void {
       title,
       properties: ['openFile'],
       filters: [
-        { name: ext.toUpperCase() + ' files', extensions: [ext] },
+        { name: ext.toUpperCase().replace(',', ' / ') + ' files', extensions: ext.split(',') },
         { name: 'All files', extensions: ['*'] }
       ]
     })
