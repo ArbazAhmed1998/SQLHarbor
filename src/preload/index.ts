@@ -35,6 +35,9 @@ async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   }
 }
 
+/** the small JSON documents in the user data folder; query history has one file per connection */
+type SettingsName = 'preferences' | 'favorites' | 'session' | `history-${string}`
+
 const api = {
   listConnections: () => call<ConnConfig[]>('conn:list'),
   saveConnections: (conns: ConnConfig[]) => call<void>('conn:save', conns),
@@ -102,11 +105,11 @@ const api = {
   listUsers: (id: string) => call<{ user: string; host: string }[]>('tools:listUsers', id),
   userDef: (id: string, user: string, host: string) =>
     call<UserDef>('tools:userDef', id, user, host),
-  loadSettings: <T>(name: 'preferences' | 'favorites' | 'session') =>
+  loadSettings: <T>(name: SettingsName) =>
     call<T | null>('settings:load', name),
-  saveSettings: (name: 'preferences' | 'favorites' | 'session', value: unknown) =>
+  saveSettings: (name: SettingsName, value: unknown) =>
     call<void>('settings:save', name, value),
-  saveSettingsSync: (name: 'session', value: unknown): void =>
+  saveSettingsSync: (name: SettingsName, value: unknown): void =>
     void ipcRenderer.sendSync('settings:saveSync', name, value),
   readText: (file: string) => call<string>('file:readText', file),
   writeText: (file: string, text: string) => call<void>('file:writeText', file, text),

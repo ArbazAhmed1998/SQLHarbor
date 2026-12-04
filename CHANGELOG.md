@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Query history is now saved per connection and comes back after a restart (Preferences > Remember query history). Statements that contain a password are never saved.
+- The History tab is a list: newest first, with time, database, duration and any error. Search it, show errors only, or double-click a statement to put it in the editor.
+
 ## 0.1.3
 
 - Import connections from SQLyog: Import… in the connection dialog now also reads `sqlyog.ini` (host, user, port, database, SSH, SSL, compression, keep-alive). Passwords are not imported. HTTP-tunnel connections are skipped.

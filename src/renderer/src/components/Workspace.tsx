@@ -5,6 +5,7 @@ import { Icon } from './Icon'
 import { completionSource, setClickHouseNames } from '../monaco'
 import { LABEL, createTemplate, type RoutineKind } from '../templates'
 import { txAfter, type TxState } from '../../../shared/tx'
+import { fromStored, HISTORY_MAX, toStored } from '../../../shared/history'
 import { ask, askConfirm, tell } from './Ask'
 import { ContextMenu, type MenuItem, type MenuState } from './ContextMenu'
 import { DuplicateTableDialog } from './DuplicateTableDialog'
@@ -212,15 +213,59 @@ export function Workspace({
   // sit in memory for the whole session and make the History tab slow to draw)
   // transaction state, judged from the statements that ran on this connection
   const [tx, setTx] = useState<TxState>({ open: false, autocommit: true })
+  const dbRef = useRef(db)
+  useEffect(() => {
+    dbRef.current = db
+  }, [db])
   const addHistory = useCallback((h: HistoryEntry) => {
     if (!h.error) setTx((t) => txAfter(h.sql, t))
-    setHistory((hs) => [
-      ...hs,
-      h.sql.length > 2000
-        ? { ...h, sql: `${h.sql.slice(0, 2000)} /* … ${h.sql.length - 2000} more characters */` }
-        : h
-    ])
+    const e = { ...h, db: h.db ?? dbRef.current }
+    setHistory((hs) =>
+      [
+        ...hs,
+        e.sql.length > 2000
+          ? { ...e, sql: `${e.sql.slice(0, 2000)} /* … ${e.sql.length - 2000} more characters */` }
+          : e
+      ].slice(-HISTORY_MAX)
+    )
   }, [])
+
+  // History is kept on disk per connection (a Preferences switch turns it off). Nothing is written
+  // until the saved file has been read, so a slow start can never overwrite it with an empty list.
+  const historyName = `history-${cfg.id}` as const
+  const historyLoaded = useRef(false)
+  const historyRef = useRef(history)
+  useEffect(() => {
+    historyRef.current = history
+  }, [history])
+  useEffect(() => {
+    if (!getPrefs().saveHistory) {
+      historyLoaded.current = true
+      return
+    }
+    window.api
+      .loadSettings<unknown>(historyName)
+      .then((raw) => setHistory((hs) => [...fromStored(raw), ...hs].slice(-HISTORY_MAX)))
+      .catch(() => {})
+      .finally(() => (historyLoaded.current = true))
+  }, [historyName])
+  useEffect(() => {
+    if (!historyLoaded.current || !getPrefs().saveHistory) return
+    const t = setTimeout(() => window.api.saveSettings(historyName, toStored(history)).catch(() => {}), 1500)
+    return () => clearTimeout(t)
+  }, [history, historyName])
+  useEffect(() => {
+    // on closing the window or the connection the pending save is written straight away
+    const flush = (): void => {
+      if (historyLoaded.current && getPrefs().saveHistory)
+        window.api.saveSettingsSync(historyName, toStored(historyRef.current))
+    }
+    window.addEventListener('beforeunload', flush)
+    return () => {
+      window.removeEventListener('beforeunload', flush)
+      flush()
+    }
+  }, [historyName])
 
   const loadDatabases = useCallback(() => {
     window.api
@@ -1201,7 +1246,10 @@ export function Workspace({
               sel={sel}
               history={history}
               onHistory={addHistory}
-              onClearHistory={() => setHistory([])}
+              onClearHistory={() => {
+                setHistory([])
+                window.api.saveSettings(historyName, []).catch(() => {})
+              }}
               onExport={(sql, name) => setDialog({ type: 'export', sql, name })}
               onEditorMenu={(x, y) => setEditorMenu({ x, y, items: editorMenuItems() })}
               onDirty={(dirty) => {

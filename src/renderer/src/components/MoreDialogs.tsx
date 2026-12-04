@@ -991,6 +991,15 @@ export function PreferencesDialog(p: { onClose: () => void }): React.JSX.Element
           <span />
           <input
             type="checkbox"
+            checked={o.saveHistory}
+            onChange={(e) => set('saveHistory', e.target.checked)}
+          />{' '}
+          Remember query history between sessions (statements with passwords are never saved)
+        </label>
+        <label className="row check">
+          <span />
+          <input
+            type="checkbox"
             checked={o.swapF5F9}
             onChange={(e) => set('swapF5F9', e.target.checked)}
           />{' '}

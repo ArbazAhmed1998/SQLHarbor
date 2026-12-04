@@ -20,6 +20,7 @@ import type { TreeSel } from './ObjectTree'
 import { Splitter } from './Splitter'
 import { askConfirm } from './Ask'
 import { riskOf } from '../../../shared/risky'
+import { filterHistory, type HistoryItem } from '../../../shared/history'
 
 export type RunMode = 'current' | 'selected' | 'all'
 export type Scope = 'current' | 'selected' | 'all'
@@ -87,12 +88,7 @@ function capitalise(e: editor.IStandaloneCodeEditor, ev: editor.IModelContentCha
   )
 }
 
-export interface HistoryEntry {
-  time: Date
-  sql: string
-  ms?: number
-  error?: string
-}
+export type HistoryEntry = HistoryItem
 
 interface Props {
   ref: React.Ref<QueryTabHandle>
@@ -278,10 +274,12 @@ export function QueryTab({ ref, ...p }: Props): React.JSX.Element {
         : p.limitRows
           ? withRowLimit(s.sql, p.rowLimit)
           : s.sql
+      // History shows the statement as typed, without the row limit the app adds
+      const logged = explain ? 'EXPLAIN ' + s.sql : s.sql
       const head = `Query: ${sql.length > 300 ? sql.slice(0, 300) + '…' : sql}\n\n`
       try {
         const r = await window.api.query(p.sessionId, sql)
-        p.onHistory({ time: new Date(), sql, ms: r.ms })
+        p.onHistory({ time: new Date(), sql: logged, ms: r.ms })
         total += r.ms
         ok++
         for (const res of r.results) if (res.kind === 'ok') warnings += res.warningStatus
@@ -315,7 +313,7 @@ export function QueryTab({ ref, ...p }: Props): React.JSX.Element {
         log.push(head + lines.join('\n') + `\n\nExecution Time : ${fmtSec(r.ms)}`)
         p.onDbChange(r.database)
       } catch (e) {
-        p.onHistory({ time: new Date(), sql, error: (e as Error).message })
+        p.onHistory({ time: new Date(), sql: logged, error: (e as Error).message })
         log.push(head + (e as Error).message)
         failed = true
         errors++
@@ -478,8 +476,18 @@ export function QueryTab({ ref, ...p }: Props): React.JSX.Element {
     ['history', `${results.length + 4} History`]
   ]
   const [historyFilter, setHistoryFilter] = useState('')
-  const historyText = p.history
-    .filter((h) => h.sql.toLowerCase().includes(historyFilter.toLowerCase()))
+  const [errorsOnly, setErrorsOnly] = useState(false)
+  const shownHistory = filterHistory(p.history, historyFilter, errorsOnly)
+  const insertHistory = (sql: string): void => {
+    const e = ed.current
+    if (!e) return
+    e.executeEdits('history', [
+      { range: e.getSelection()!, text: sql + (/;\s*$/.test(sql) ? '' : ';'), forceMoveMarkers: true }
+    ])
+    e.focus()
+  }
+  const historyText = [...shownHistory]
+    .reverse()
     .map(
       (h) =>
         `/*[${h.time.toLocaleTimeString()}]${h.ms !== undefined ? `[${Math.round(h.ms)} ms]` : ''}${h.error ? `[error: ${h.error.split('\n').pop()}]` : ''}*/ ${h.sql};`
@@ -641,9 +649,42 @@ export function QueryTab({ ref, ...p }: Props): React.JSX.Element {
                     value={historyFilter}
                     onChange={(e) => setHistoryFilter(e.target.value)}
                   />
-                  <span className="muted">{p.history.length} statement(s) this session</span>
+                  <label className="inline-check">
+                    <input
+                      type="checkbox"
+                      checked={errorsOnly}
+                      onChange={(e) => setErrorsOnly(e.target.checked)}
+                    />{' '}
+                    Errors only
+                  </label>
+                  <span className="muted">
+                    {shownHistory.length} of {p.history.length} statement(s)
+                  </span>
                 </div>
-                <pre className="messages">{historyText}</pre>
+                <div className="history-list">
+                  {shownHistory.slice(0, 500).map((h, i) => (
+                    <div
+                      key={`${h.time.getTime()}-${i}`}
+                      className={h.error ? 'history-row err' : 'history-row'}
+                      title="Double-click to put this statement in the editor"
+                      onDoubleClick={() => insertHistory(h.sql)}
+                    >
+                      <div className="history-meta">
+                        {h.time.toLocaleString()}
+                        {h.db && ` · ${h.db}`}
+                        {h.ms !== undefined && ` · ${Math.round(h.ms)} ms`}
+                        {h.error && ` · ${h.error.split('\n').pop()}`}
+                      </div>
+                      <pre className="history-sql">{h.sql}</pre>
+                    </div>
+                  ))}
+                  {shownHistory.length > 500 && (
+                    <div className="muted history-more">
+                      Showing the newest 500. Narrow the search to see older ones.
+                    </div>
+                  )}
+                  {!shownHistory.length && <div className="muted history-more">Nothing to show.</div>}
+                </div>
               </div>
             )}
           </div>

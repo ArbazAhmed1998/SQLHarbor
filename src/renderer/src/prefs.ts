@@ -22,6 +22,8 @@ export interface Prefs {
   pasteOnDoubleClick: boolean
   /** the drop-down of matching objects under the Object Browser search box */
   searchSuggestions: boolean
+  /** keep each connection's query history on disk between sessions */
+  saveHistory: boolean
   tabSize: number
   wordWrap: boolean
   /** stop a multi-statement run at the first error (off: carry on and list every error) */
@@ -43,6 +45,7 @@ export const DEFAULT_PREFS: Prefs = {
   restoreSession: true,
   pasteOnDoubleClick: true,
   searchSuggestions: true,
+  saveHistory: true,
   tabSize: 4,
   wordWrap: false,
   haltOnError: true,

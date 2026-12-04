@@ -500,6 +500,43 @@ button.primary:hover:not(:disabled) {
   font-family: var(--mono);
   font-size: 11px;
 }
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.history-row {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.history-row:hover {
+  background: var(--subtle);
+}
+.history-meta {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-row.err .history-meta {
+  color: var(--error);
+}
+.history-sql {
+  margin: 2px 0 0;
+  max-height: 3.8em;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.history-more {
+  padding: 8px 12px;
+}
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
 .soon {
   margin-left: 6px;
   padding: 1px 6px;
