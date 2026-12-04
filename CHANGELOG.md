@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7
+
+- Autocomplete knows over 200 MySQL functions with their signature and a short description (DATE_FORMAT(date, format)); accepting one fills in the arguments as tab stops.
+- More keywords (ON DUPLICATE KEY, LATERAL, window frames, stored-program words, ...).
+- Suggestions are ordered by where you are: tables first after FROM or JOIN, columns first after SELECT, WHERE, ON and ORDER BY, keywords at the start of a statement.
+
 ## 0.1.6
 
 - A welcome page replaces the blank window when no connection is open: New connection, Import from SQLyog, your saved connections (click one to open its dialog) and a few tips.

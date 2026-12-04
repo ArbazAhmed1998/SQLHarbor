@@ -5,6 +5,8 @@ import {
   language as mysqlLanguage
 } from 'monaco-editor/languages/definitions/mysql/mysql'
 import type { ChNames } from '../../shared/types'
+import { EXTRA_KEYWORDS, FUNCTION_DOCS, functionSnippet } from '../../shared/mysqlReference'
+import { completionContext, ORDER } from '../../shared/sqlContext'
 import { loader } from '@monaco-editor/react'
 
 // Use the bundled Monaco instead of the CDN copy (the CSP blocks remote scripts, and the app must work offline).
@@ -131,51 +133,86 @@ const completionProvider: monaco.languages.CompletionItemProvider = {
     const kws = isCh ? clickHouseTokens(names) : null
     const kwList = isCh
       ? [...new Set((kws as { keywords: string[] }).keywords.map((k) => k.toUpperCase()))]
-      : keywords
-    const fnEntries: [string, string][] = isCh
-      ? Object.entries(names?.functions ?? {})
-      : functions.map((f) => [f, ''])
+      : [...new Set([...keywords, ...EXTRA_KEYWORDS.map((k) => k.toUpperCase())])]
+    // MySQL: the reference has signatures; the editor's own list adds the names the reference lacks
+    const docs = new Map(FUNCTION_DOCS.map((f) => [f.name, f]))
+    const fnEntries: { name: string; detail?: string; documentation?: string; snippet: string }[] =
+      isCh
+        ? Object.entries(names?.functions ?? {}).map(([name, syntax]) => ({
+            name,
+            detail: syntax || undefined,
+            snippet: `${name}($0)`
+          }))
+        : [...new Set([...functions.map((f) => f.toUpperCase()), ...docs.keys()])].map((name) => {
+            const d = docs.get(name)
+            return d
+              ? {
+                  name,
+                  detail: `${name}(${d.args})`,
+                  documentation: d.description,
+                  snippet: functionSnippet(d)
+                }
+              : { name, snippet: `${name}($0)` }
+          })
+    // what the cursor is after (FROM, SELECT, ON, ...) decides which kinds of names come first
+    const rank = ORDER[completionContext(
+      model.getValueInRange(new monaco.Range(1, 1, pos.lineNumber, word.startColumn))
+    )]
+    const asSnippet = monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
     return {
       suggestions: [
-        ...tables.map((t) => ({ label: t, kind: Struct, insertText: t, range, sortText: '1' + t })),
-        ...cols.map((c) => ({ label: c, kind: Field, insertText: c, range, sortText: '2' + c })),
+        ...tables.map((t) => ({
+          label: t,
+          kind: Struct,
+          insertText: t,
+          range,
+          sortText: rank.table + t
+        })),
+        ...cols.map((c) => ({
+          label: c,
+          kind: Field,
+          insertText: c,
+          range,
+          sortText: rank.column + c
+        })),
         ...completionSource.routines.map((r) => ({
           label: r,
           kind: Function,
           insertText: `${r}($0)`,
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          insertTextRules: asSnippet,
           range,
-          sortText: '2' + r
+          sortText: rank.routine + r
         })),
         ...completionSource.databases.map((d) => ({
           label: d,
           kind: Module,
           insertText: d,
           range,
-          sortText: '3' + d
+          sortText: rank.database + d
         })),
         ...kwList.map((k) => ({
           label: k,
           kind: Keyword,
           insertText: k,
           range,
-          sortText: '4' + k
+          sortText: rank.keyword + k
         })),
-        ...fnEntries.map(([f, syntax]) => ({
-          label: f,
-          detail: syntax || undefined,
+        ...fnEntries.map((f) => ({
+          label: f.name,
+          detail: f.detail,
+          documentation: f.documentation,
           kind: Function,
-          insertText: `${f}($0)`,
-          insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+          insertText: f.snippet,
+          insertTextRules: asSnippet,
           range,
-          sortText: '5' + f
+          sortText: rank.function + f.name
         })),
         ...(names?.types ?? []).map((t) => ({
           label: t,
           kind: TypeParameter,
           insertText: t,
           range,
-          sortText: '6' + t
+          sortText: rank.type + t
         }))
       ]
     }
