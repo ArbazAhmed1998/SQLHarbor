@@ -2,7 +2,8 @@
 // SQL dump (Backup Database), Execute SQL Script and the HTML schema report.
 import mysql from 'mysql2/promise'
 import type { FieldPacket } from 'mysql2/promise'
-import { createReadStream, createWriteStream, type WriteStream } from 'fs'
+import { createReadStream, createWriteStream } from 'fs'
+import type { Writable } from 'node:stream'
 import { open, stat, unlink } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -18,10 +19,12 @@ import {
 import {
   sqlLiteral,
   writer,
+  type ColumnMeta,
   type ExportOptions,
   type ExportValue,
   type Writer
 } from '../shared/exportFormat'
+import { XlsxFile } from './xlsx'
 import { splitChunk } from '../shared/sqlsplit'
 import * as ch from './clickhouse'
 import { insertSql, parseCsvChunk, type CsvReadOptions } from '../shared/csv'
@@ -258,7 +261,7 @@ export function toExportValue(v: unknown): ExportValue {
 function streamRows(
   id: string,
   sql: string,
-  out: WriteStream,
+  out: Writable,
   fields: (f: FieldPacket[]) => void,
   row: (r: unknown[]) => string
 ): Promise<number> {
@@ -284,7 +287,7 @@ function streamRows(
  * Opens `file` for writing. A missing folder or a read-only location becomes a normal error for the
  * dialog to show — an unhandled stream 'error' would crash the main process and leave the dialog hanging.
  */
-async function openOut(file: string): Promise<WriteStream> {
+async function openOut(file: string, xlsxSheet?: string): Promise<Writable> {
   const out = createWriteStream(file, 'utf8')
   try {
     await new Promise<void>((res, rej) => {
@@ -305,16 +308,36 @@ async function openOut(file: string): Promise<WriteStream> {
   }
   // later errors (disk full, …) surface through write() / finish() instead of crashing the app
   out.on('error', () => {})
-  return out
+  if (xlsxSheet === undefined) return out
+  const xlsx = new XlsxFile(out, xlsxSheet)
+  xlsx.on('error', () => {})
+  return xlsx
 }
 
-const write = (out: WriteStream, s: string): Promise<void> =>
+// column type codes of the MySQL protocol
+const NUMBER_TYPES = new Set([0, 1, 2, 3, 4, 5, 8, 9, 13, 246])
+const DATE_TYPES = new Set([10, 14])
+const DATETIME_TYPES = new Set([7, 12])
+
+/** What a result column holds, from the server's description of it (for .xlsx cells and fixed-length text). */
+function columnMeta(f: FieldPacket): ColumnMeta {
+  const t = f.columnType as number
+  // columnLength counts bytes: a character takes up to 4 (utf8mb4), 3 (utf8mb3) or 1 byte
+  const cs = f.characterSet as number
+  const bytes = cs === 45 || cs === 46 || cs >= 224 ? 4 : cs === 33 || cs === 83 || (cs >= 192 && cs <= 215) ? 3 : 1
+  return {
+    kind: NUMBER_TYPES.has(t) ? 'number' : DATE_TYPES.has(t) ? 'date' : DATETIME_TYPES.has(t) ? 'datetime' : 'text',
+    width: Math.ceil((f.columnLength as number) / bytes)
+  }
+}
+
+const write = (out: Writable, s: string): Promise<void> =>
   new Promise((res, rej) => {
     const ok = out.write(s, (e) => e && rej(e))
     if (ok) res()
     else out.once('drain', () => res())
   })
-const finish = (out: WriteStream): Promise<void> =>
+const finish = (out: Writable): Promise<void> =>
   new Promise((res, rej) => out.end((e?: Error | null) => (e ? rej(e) : res())))
 
 /** SQLyog's "Export As": every row of `sql` written to `file` in the chosen format. */
@@ -380,7 +403,7 @@ async function exportQueryClickHouse(
   file: string,
   progress: Progress
 ): Promise<number> {
-  const out = await openOut(file)
+  const out = await openOut(file, o.format === 'excel' ? o.sql.table : undefined)
   try {
     let w: Writer | null = null
     let keep: number[] = []
@@ -405,6 +428,8 @@ async function exportQueryClickHouse(
     if (!w) throw new Error('The statement does not return rows.')
     await write(out, (w as Writer).footer())
     await finish(out)
+    const warn = (w as Writer).warning?.()
+    if (warn) throw new Error(warn) // the file is complete as far as it goes
     return total
   } catch (e) {
     out.destroy()
@@ -420,7 +445,7 @@ export async function exportQuery(
   progress: Progress
 ): Promise<number> {
   if (ch.has(id)) return exportQueryClickHouse(id, sql, o, file, progress)
-  const out = await openOut(file)
+  const out = await openOut(file, o.format === 'excel' ? o.sql.table : undefined)
   let w: Writer | null = null
   try {
     let n = 0
@@ -450,7 +475,8 @@ export async function exportQuery(
       (f) => {
         w = writer(
           kept(f).map((x) => x.name),
-          o
+          o,
+          kept(f).map(columnMeta)
         )
         out.write(w.header())
       },
@@ -462,6 +488,8 @@ export async function exportQuery(
     if (!w) throw new Error('The statement does not return rows.')
     out.write((w as Writer).footer())
     await finish(out)
+    const warn = (w as Writer).warning?.()
+    if (warn) throw new Error(warn) // the file is complete as far as it goes
     return rows
   } catch (e) {
     out.destroy()

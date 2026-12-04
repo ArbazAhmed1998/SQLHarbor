@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { strFromU8, unzipSync } from 'fflate'
 import * as db from './db'
 import * as tools from './tools'
 import { alterTableSql, createTableSql, emptyColumn, type TableDef } from '../shared/ddl'
@@ -177,6 +178,44 @@ await assert.rejects(
   tools.exportQuery(id, 'SELEC 1', DEFAULT_EXPORT, join(tmp, 'x.csv'), () => {}),
   /Error Code: 1064/
 )
+
+// .xlsx: a real zip whose cells keep the column types; fixed-length text sizes columns from the table
+await db.query(id, 'DROP TABLE IF EXISTS exp_x')
+await db.query(
+  id,
+  'CREATE TABLE exp_x (id INT PRIMARY KEY, n VARCHAR(8), born DATE, seen DATETIME, price DECIMAL(10,2), big BIGINT)'
+)
+await db.query(
+  id,
+  `INSERT INTO exp_x VALUES (1, 'ab', '2024-03-05', '2024-03-05 12:00:00', 19.99, 12345678901234567), (2, NULL, NULL, NULL, NULL, NULL)`
+)
+const xlsxFile = join(tmp, 'e.xlsx')
+const xsel = 'SELECT * FROM testdb.exp_x ORDER BY id'
+assert.equal(
+  await tools.exportQuery(id, xsel, { ...DEFAULT_EXPORT, format: 'excel', sql: { table: 'exp_x', bulk: 1 } }, xlsxFile, () => {}),
+  2
+)
+const xzip = unzipSync(new Uint8Array(readFileSync(xlsxFile)))
+const xsheet = strFromU8(xzip['xl/worksheets/sheet1.xml'])
+assert.match(strFromU8(xzip['xl/workbook.xml']), /<sheet name="exp_x"/)
+assert.match(xsheet, /<c r="A2"><v>1<\/v><\/c>/, 'INT is a number')
+assert.match(xsheet, /<c r="C2" s="2"><v>45356<\/v><\/c>/, 'DATE is a date')
+assert.match(xsheet, /<c r="D2" s="3"><v>45356\.5<\/v><\/c>/, 'DATETIME is a date and time')
+assert.match(xsheet, /<c r="E2"><v>19\.99<\/v><\/c>/, 'DECIMAL is a number')
+assert.match(xsheet, /<c r="F2" t="inlineStr"><is><t xml:space="preserve">12345678901234567<\/t>/, 'a 17-digit BIGINT stays exact text')
+assert.ok(!xsheet.includes('r="B3"'), 'NULL leaves the cell out')
+const fixedFile = join(tmp, 'e.txt')
+await tools.exportQuery(
+  id,
+  xsel,
+  { ...DEFAULT_EXPORT, format: 'fixed', csv: { ...DEFAULT_EXPORT.csv, lineEnd: '\n' } },
+  fixedFile,
+  () => {}
+)
+const fixedLines = readFileSync(fixedFile, 'utf8').split('\n')
+assert.equal(fixedLines.length, 4)
+assert.ok(fixedLines[1].startsWith('1  ') && fixedLines[1].includes('ab'), 'rows line up under their columns')
+assert.equal(new Set(fixedLines.slice(0, 3).map((l) => l.length)).size, 1, 'every line is the same width')
 
 // a folder that does not exist is a normal error, not a crash of the main process
 const missing = join(tmp, 'no-such-folder', 'x.csv')

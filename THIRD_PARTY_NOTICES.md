@@ -29,6 +29,7 @@ Fonts: Inter and JetBrains Mono are licensed under the SIL Open Font License 1.1
 | dompurify | 3.4.15 | (MPL-2.0 OR Apache-2.0) | git://github.com/cure53/DOMPurify |
 | electron | 44.10.2 | MIT | https://github.com/electron/electron |
 | env-paths | 3.0.0 | MIT | sindresorhus/env-paths |
+| fflate | 0.8.3 | MIT | https://github.com/101arrowz/fflate |
 | generate-function | 2.3.1 | MIT | https://github.com/mafintosh/generate-function |
 | graceful-fs | 4.2.11 | ISC | https://github.com/isaacs/node-graceful-fs |
 | iconv-lite | 0.7.3 | MIT | https://github.com/pillarjs/iconv-lite |

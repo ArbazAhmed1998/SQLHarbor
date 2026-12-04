@@ -4,7 +4,7 @@ A fast, keyboard-friendly desktop client for **MySQL and MariaDB** (ClickHouse c
 
 - Query editor with autocomplete, formatting and multiple result sets
 - Object browser, editable results grid, table designer, indexes and foreign keys
-- Import and export (CSV, JSON, HTML, XML, SQL), backup and restore, copy databases between servers
+- Import and export (CSV, Excel .xlsx, fixed-length text, JSON, HTML, XML, SQL), backup and restore, copy databases between servers
 - SSH and SSL tunnels (ClickHouse and AWS SSM tunnels are **coming soon**)
 - Switching from SQLyog: Import… in the connection dialog reads your `sqlyog.ini` (in `%APPDATA%\SQLyog`); passwords are not imported
 - Query history that survives restarts, searchable, with one-click reuse

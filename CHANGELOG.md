@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- Export As: real Excel (.xlsx) files. Numbers, dates and times are stored as such (not text), the column names are bold and stay in view, and big tables stream to the file. One sheet holds at most 1,048,575 rows; the file says so if the result is longer.
+- Export As: new Fixed-length text format.
+- The old "Excel XML" export is gone (it made Excel warn about the file format).
+
 ## 0.1.4
 
 - Query history is now saved per connection and comes back after a restart (Preferences > Remember query history). Statements that contain a password are never saved.

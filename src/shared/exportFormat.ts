@@ -2,7 +2,25 @@
 // process can stream any number of rows to a file.
 
 export type ExportValue = string | number | null | { hex: string }
-export type ExportFormat = 'csv' | 'json' | 'html' | 'xml' | 'excel' | 'sql'
+export type ExportFormat = 'csv' | 'json' | 'html' | 'xml' | 'excel' | 'fixed' | 'sql'
+
+/** What a result column holds, so a spreadsheet can store numbers and dates as such. */
+export type ColumnKind = 'number' | 'date' | 'datetime' | 'text'
+export interface ColumnMeta {
+  kind: ColumnKind
+  /** characters the column can hold, for the fixed-length format */
+  width: number
+}
+
+/** An Excel sheet has 1,048,576 rows; the first one holds the column names. */
+export const XLSX_MAX_ROWS = 1_048_575
+
+/** A worksheet name Excel accepts: at most 31 characters, none of [ ] : * ? / \ — as an XML attribute value. */
+export const sheetName = (name: string): string =>
+  (name.replace(/[[\]:*?/\\]/g, '_').slice(0, 31).trim() || 'Sheet1').replace(
+    /[&<>"']/g,
+    (c) => `&#${c.charCodeAt(0)};`
+  )
 
 export interface CsvOptions {
   delimiter: string
@@ -44,7 +62,8 @@ export const EXTENSIONS: Record<ExportFormat, string> = {
   json: 'json',
   html: 'html',
   xml: 'xml',
-  excel: 'xml',
+  excel: 'xlsx',
+  fixed: 'txt',
   sql: 'sql'
 }
 
@@ -80,9 +99,31 @@ export interface Writer {
   header(): string
   row(values: ExportValue[]): string
   footer(): string
+  /** set when the export had to leave something out; shown to the user after the file is written */
+  warning?(): string | null
 }
 
-export function writer(columns: string[], o: ExportOptions): Writer {
+const colLetters = (i: number): string => {
+  let s = ''
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s
+  return s
+}
+
+/** 'YYYY-MM-DD[ hh:mm:ss[.f]]' as an Excel date serial (1900 date system); null when it is not a real date from 1900-03-01 on. */
+export function excelSerial(s: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}):(\d{2})(\.\d+)?)?$/.exec(s)
+  if (!m) return null
+  const [y, mo, d, h, mi, se] = [m[1], m[2], m[3], m[4] ?? '0', m[5] ?? '0', m[6] ?? '0'].map(Number)
+  const t = new Date(Date.UTC(y, mo - 1, d, h, mi, se))
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null
+  const serial = t.getTime() / 86400000 + 25569 + (m[7] ? Number(m[7]) / 86400 : 0)
+  return serial < 61 ? null : Math.round(serial * 1e9) / 1e9
+}
+
+// Excel stores at most 15 significant digits of a number; longer ones (BIGINT, wide DECIMAL) stay text
+const safeNumber = (s: string): boolean => /^-?\d+(\.\d+)?$/.test(s) && s.replace(/\D/g, '').length <= 15
+
+export function writer(columns: string[], o: ExportOptions, meta?: ColumnMeta[]): Writer {
   let n = 0
   switch (o.format) {
     case 'csv': {
@@ -148,29 +189,75 @@ export function writer(columns: string[], o: ExportOptions): Writer {
           '  </row>\n',
         footer: () => '</data>\n'
       }
-    case 'excel':
-      // SpreadsheetML 2003: opens in Excel without any library
+    case 'excel': {
+      // The sheet part of an .xlsx file (the zip around it is made in the main process). Text is written
+      // inline, so no shared-string table has to be kept while rows stream by.
+      const letters = columns.map((_, i) => colLetters(i))
+      let skipped = 0
+      const text = (ref: string, s: string, style = ''): string =>
+        `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(s.slice(0, 32767))}</t></is></c>`
       return {
         header: () =>
-          '<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n' +
-          '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n' +
-          `<Worksheet ss:Name="${xml(o.sql.table.slice(0, 31) || 'Sheet1')}"><Table>\n<Row>` +
-          columns.map((c) => `<Cell><Data ss:Type="String">${xml(c)}</Data></Cell>`).join('') +
-          '</Row>\n',
-        row: (v) =>
-          '<Row>' +
-          v
-            .map((x) =>
-              x === null
-                ? '<Cell/>'
-                : typeof x === 'number'
-                  ? `<Cell><Data ss:Type="Number">${x}</Data></Cell>`
-                  : `<Cell><Data ss:Type="String">${xml(plain(x)!)}</Data></Cell>`
-            )
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+          '<sheetFormatPr defaultRowHeight="15"/><cols>' +
+          columns
+            .map((c, i) => {
+              const w = Math.min(50, Math.max(c.length + 3, Math.min(meta?.[i]?.width ?? 0, 30), 10))
+              return `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`
+            })
             .join('') +
-          '</Row>\n',
-        footer: () => '</Table></Worksheet></Workbook>\n'
+          '</cols><sheetData>\n<row r="1">' +
+          columns.map((c, i) => text(letters[i] + '1', c, ' s="1"')).join('') +
+          '</row>\n',
+        row: (v) => {
+          if (n >= XLSX_MAX_ROWS) {
+            skipped++
+            return ''
+          }
+          const r = ++n + 1
+          return (
+            `<row r="${r}">` +
+            v
+              .map((x, i) => {
+                const ref = letters[i] + r
+                if (x === null) return ''
+                if (typeof x === 'number') return Number.isFinite(x) ? `<c r="${ref}"><v>${x}</v></c>` : text(ref, String(x))
+                if (typeof x === 'object') return text(ref, plain(x)!)
+                const kind = meta?.[i]?.kind
+                if (kind === 'date' || kind === 'datetime') {
+                  const d = excelSerial(x)
+                  if (d !== null) return `<c r="${ref}" s="${kind === 'date' ? 2 : 3}"><v>${d}</v></c>`
+                }
+                if (kind === 'number' && safeNumber(x)) return `<c r="${ref}"><v>${x}</v></c>`
+                return text(ref, x)
+              })
+              .join('') +
+            '</row>\n'
+          )
+        },
+        footer: () => '</sheetData></worksheet>\n',
+        warning: () =>
+          skipped
+            ? `An Excel sheet holds at most ${XLSX_MAX_ROWS.toLocaleString('en-US')} rows, so the last ${skipped.toLocaleString('en-US')} row(s) are not in the file. Export as CSV to get every row.`
+            : null
       }
+    }
+    case 'fixed': {
+      // one fixed-width column per result column; longer values are cut, line breaks become spaces
+      const widths = columns.map((c, i) => Math.min(255, Math.max(1, c.length, meta?.[i]?.width ?? 32)))
+      const line = (cells: (string | null)[]): string =>
+        cells
+          .map((s, i) => (s ?? '').replace(/[\r\n\t]+/g, ' ').slice(0, widths[i]).padEnd(widths[i]))
+          .join('') +
+        o.csv.lineEnd
+      return {
+        header: () => (o.csv.header ? line(columns) : ''),
+        row: (v) => line(v.map(plain)),
+        footer: () => ''
+      }
+    }
     case 'sql': {
       const head = `INSERT INTO ${ident(o.sql.table)} (${columns.map(ident).join(', ')}) VALUES`
       const bulk = Math.max(1, o.sql.bulk)
@@ -189,7 +276,12 @@ export function writer(columns: string[], o: ExportOptions): Writer {
 }
 
 /** Convenience for small, in-memory exports and tests. */
-export function exportText(columns: string[], rows: ExportValue[][], o: ExportOptions): string {
-  const w = writer(columns, o)
+export function exportText(
+  columns: string[],
+  rows: ExportValue[][],
+  o: ExportOptions,
+  meta?: ColumnMeta[]
+): string {
+  const w = writer(columns, o, meta)
   return w.header() + rows.map((r) => w.row(r)).join('') + w.footer()
 }

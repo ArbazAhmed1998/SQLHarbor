@@ -403,7 +403,8 @@ const FORMATS: [ExportFormat, string][] = [
   ['json', 'JSON'],
   ['html', 'HTML'],
   ['xml', 'XML'],
-  ['excel', 'Excel XML'],
+  ['excel', 'Excel (.xlsx)'],
+  ['fixed', 'Fixed-length text'],
   ['sql', 'SQL']
 ]
 
@@ -595,7 +596,30 @@ export function ExportDialog(p: {
               </label>
             </>
           )}
-          {o.format !== 'csv' && o.format !== 'sql' && (
+          {o.format === 'excel' && (
+            <div className="muted">
+              Numbers and dates are stored as such, the first row holds the column names and stays in
+              view. One sheet holds at most 1,048,575 rows; export as CSV for more.
+            </div>
+          )}
+          {o.format === 'fixed' && (
+            <>
+              <label className="row check">
+                <span />
+                <input
+                  type="checkbox"
+                  checked={o.csv.header}
+                  onChange={(e) => csv('header', e.target.checked)}
+                />{' '}
+                Add column names as first row
+              </label>
+              <div className="muted">
+                Every column is as wide as its definition in the table (at most 255 characters); longer
+                values are cut. Line breaks inside values become spaces.
+              </div>
+            </>
+          )}
+          {o.format !== 'csv' && o.format !== 'sql' && o.format !== 'fixed' && o.format !== 'excel' && (
             <div className="muted">No options for this format.</div>
           )}
         </div>
