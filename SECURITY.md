@@ -2,7 +2,7 @@
 
 SQLHarbor is a desktop client that stores database connections. Please report security problems privately and do not open a public issue.
 
-- Contact: use the repository's private "Report a vulnerability" form (GitHub Security tab) once the repository is public. Until then, open no public issue and write to the maintainers.
+- Contact: use the repository's private "Report a vulnerability" form (the Security tab on GitHub, then "Report a vulnerability"). Please do not open a public issue.
 - We aim to answer within 7 days and to fix confirmed problems in the next release.
 
 ## What SQLHarbor does with your data

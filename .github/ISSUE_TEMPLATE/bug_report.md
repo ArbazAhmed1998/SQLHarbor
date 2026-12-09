@@ -16,5 +16,6 @@ about: Something does not work as expected
 - OS:
 - Server (MySQL / MariaDB and version):
 - Connection type (direct / SSH / SSL):
+- Log file, if it helps (Help > Open Logs Folder, then `sqlharbor.log`): attach it after removing anything private
 
 Please do not paste passwords, host names you want to keep private, or query results with personal data.
