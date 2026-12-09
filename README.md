@@ -12,6 +12,19 @@ A fast, keyboard-friendly desktop client for **MySQL and MariaDB** (5.7 to 9.x; 
 
 > Status: pre-release (0.x). Windows is the tested platform; Linux builds are produced but lightly tested; macOS is not supported yet.
 
+![Query editor with autocomplete and a results grid](docs/screenshots/query-light.png)
+
+<details>
+<summary>More screenshots</summary>
+
+![Table designer](docs/screenshots/table-designer.png)
+
+![Dark theme](docs/screenshots/query-dark.png)
+
+</details>
+
+(Screenshots use a small made-up demo database.)
+
 ## Run
 
 ```bash
@@ -93,6 +106,16 @@ SQLHarbor runs its database test suite (connect, query, edit, designer, export, 
 | Percona Server, TiDB, other MySQL-compatible servers | Not tested. They may work |
 
 The Windows installer is the tested platform. Things the automated tests do not reach: native file dialogs, the tunnels (SSH, AWS SSM) against real servers, and Linux builds.
+
+## Known limits
+
+- **Coming soon, not usable yet:** ClickHouse connections and AWS SSM tunnels are visible in the connection dialog but disabled for new connections.
+- **Big results:** a plain `SELECT` gets an automatic `LIMIT 1000` (the "Limit rows" box turns it off or changes it). Even without it, a result is read only up to 1,000,000 rows or about 250 MB of text; the rest is not fetched.
+- **Not code-signed:** Windows SmartScreen shows "unknown publisher" on the installer. There is no auto-update yet; install new versions by hand.
+- **SQLyog import:** passwords are not imported (SQLyog's own encoding is not read), and connections that use HTTP tunnelling are skipped.
+- **Servers:** only MySQL 5.7 to 9.x and MariaDB 10.11 and 11.4 are tested (see above). MySQL 5.7 is end of life.
+- **Platforms:** Windows is the tested platform; Linux builds are lightly tested; there is no macOS build.
+- **No telemetry:** nothing is sent anywhere, which also means crashes are not reported to us. Logs are in `%APPDATA%\SQLHarbor\logs\sqlharbor.log`; please attach it to bug reports (remove anything private first).
 
 ## Platforms
 
