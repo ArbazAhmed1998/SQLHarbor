@@ -25,7 +25,15 @@ A fast, keyboard-friendly desktop client for **MySQL and MariaDB** (5.7 to 9.x; 
 
 (Screenshots use a small made-up demo database.)
 
-## Run
+## Install
+
+Download the installer from the [Releases page](https://github.com/ArbazAhmed1998/SQLHarbor/releases).
+
+- **Windows:** run `sqlharbor-<version>-setup.exe`. The installer is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**. To check the download first, compare its hash with the one in `SHA256SUMS.txt` on the release page: `Get-FileHash .\sqlharbor-<version>-setup.exe` in PowerShell.
+- **Linux (lightly tested):** `chmod +x sqlharbor-<version>.AppImage && ./sqlharbor-<version>.AppImage`, or `sudo dpkg -i sqlharbor_<version>_amd64.deb`. Check the hash with `sha256sum -c SHA256SUMS.txt --ignore-missing`.
+- **Updates:** there is no auto-update yet; download the new installer and run it over the old one. Your saved connections are kept.
+
+## Run (from source)
 
 ```bash
 npm install
