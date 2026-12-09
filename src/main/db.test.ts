@@ -103,6 +103,13 @@ assert.deepEqual(
 await assert.rejects(db.query(id, 'SELEC 1'), /Error Code: 1064/)
 assert.ok((await db.objects(id, 'testdb')).tables.includes('people'))
 assert.deepEqual((await db.objects(id, 'testdb')).procedures, ['p2'])
+{
+  const t = await db.tables(id, 'testdb')
+  assert.ok(t.tables.includes('people') && !('procedures' in t))
+  // overlapping identical requests share one run
+  const [a, b] = await Promise.all([db.objects(id, 'testdb'), db.objects(id, 'testdb')])
+  assert.deepEqual(a, b)
+}
 assert.equal((await db.indexes(id, 'testdb', 'people'))[0].name, 'PRIMARY')
 assert.equal((await db.columns(id, 'testdb', 'people'))[0].key, 'PRI')
 assert.equal((await db.tableData(id, 'testdb', 'people', 1, 10)).results.length, 1)

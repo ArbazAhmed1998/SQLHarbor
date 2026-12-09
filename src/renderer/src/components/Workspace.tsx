@@ -302,31 +302,44 @@ export function Workspace({
       if (names.length) completionSource.columns = { ...completionSource.columns, [t]: names }
       return names
     }
+    let stale = false
     if (db) {
+      // the object tree's table list goes first on the connection; autocomplete data follows it
+      // (the same request is shared with the tree, so this costs nothing extra)
       window.api
-        .allColumns(sid, db)
-        .then((c) => (completionSource.columns = c))
-        .catch(() => (completionSource.columns = {}))
-      window.api
-        .objects(sid, db)
-        .then((o) => (completionSource.routines = [...o.procedures, ...o.functions]))
+        .tables(sid, db)
         .catch(() => {})
-      // parameters of the stored routines, for the parameter hints (ClickHouse has none)
-      if (cfg.kind !== 'clickhouse')
-        window.api
-          .query(
-            sid,
-            `SELECT SPECIFIC_NAME, GROUP_CONCAT(CONCAT(IFNULL(PARAMETER_MODE, ''), ' ', PARAMETER_NAME, ' ', DTD_IDENTIFIER) ORDER BY ORDINAL_POSITION SEPARATOR ', ') FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND ORDINAL_POSITION > 0 GROUP BY SPECIFIC_NAME`
-          )
-          .then((r) => {
-            const rs = r.results[0]
-            completionSource.signatures = {}
-            if (rs.kind === 'rows')
-              for (const row of rs.rows)
-                completionSource.signatures[String(row[0])] = `${row[0]}(${String(row[1]).trim()})`
-          })
-          .catch(() => {})
+        .then(() => {
+          if (stale) return
+          window.api
+            .allColumns(sid, db)
+            .then((c) => !stale && (completionSource.columns = c))
+            .catch(() => !stale && (completionSource.columns = {}))
+          window.api
+            .objects(sid, db)
+            .then((o) => !stale && (completionSource.routines = [...o.procedures, ...o.functions]))
+            .catch(() => {})
+          // parameters of the stored routines, for the parameter hints (ClickHouse has none)
+          if (cfg.kind !== 'clickhouse')
+            window.api
+              .query(
+                sid,
+                `SELECT SPECIFIC_NAME, GROUP_CONCAT(CONCAT(IFNULL(PARAMETER_MODE, ''), ' ', PARAMETER_NAME, ' ', DTD_IDENTIFIER) ORDER BY ORDINAL_POSITION SEPARATOR ', ') FROM information_schema.PARAMETERS WHERE SPECIFIC_SCHEMA = DATABASE() AND ORDINAL_POSITION > 0 GROUP BY SPECIFIC_NAME`
+              )
+              .then((r) => {
+                if (stale) return
+                const rs = r.results[0]
+                completionSource.signatures = {}
+                if (rs.kind === 'rows')
+                  for (const row of rs.rows)
+                    completionSource.signatures[String(row[0])] = `${row[0]}(${String(row[1]).trim()})`
+              })
+              .catch(() => {})
+        })
     } else completionSource.columns = {}
+    return () => {
+      stale = true
+    }
   }, [active, databases, db, sid, refreshKey])
 
   const selectDb = async (name: string): Promise<void> => {

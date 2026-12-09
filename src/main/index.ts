@@ -146,6 +146,7 @@ function registerIpc(): void {
   ipcMain.handle('tools:schemaHtml', (_, id, d, file) => tools.schemaHtml(id, d, guard.check(file)))
   ipcMain.handle('meta:databases', (_, id) => db.databases(id))
   ipcMain.handle('meta:objects', (_, id, d) => db.objects(id, d))
+  ipcMain.handle('meta:tables', (_, id, d) => db.tables(id, d))
   ipcMain.handle('meta:columns', (_, id, d, t) => db.columns(id, d, t))
   ipcMain.handle('meta:indexes', (_, id, d, t) => db.indexes(id, d, t))
   ipcMain.handle('meta:chNames', (_, id) => (ch.has(id) ? ch.completionData(id) : null))

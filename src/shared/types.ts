@@ -133,6 +133,9 @@ export interface DbObjects {
   events: string[]
 }
 
+/** the quick first answer for a database: tables and views (a full DbObjects when the driver has no cheaper query) */
+export type DbTables = Pick<DbObjects, 'tables' | 'views'> & Partial<DbObjects>
+
 export interface ColumnInfo {
   name: string
   type: string

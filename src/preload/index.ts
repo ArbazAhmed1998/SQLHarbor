@@ -4,6 +4,7 @@ import type {
   ColumnInfo,
   ConnConfig,
   DbObjects,
+  DbTables,
   DuplicateOptions,
   IndexInfo,
   QueryResponse,
@@ -67,6 +68,7 @@ const api = {
     call<string[]>('db:duplicateTable', id, db, table, o),
   databases: (id: string) => call<string[]>('meta:databases', id),
   objects: (id: string, db: string) => call<DbObjects>('meta:objects', id, db),
+  tables: (id: string, db: string) => call<DbTables>('meta:tables', id, db),
   columns: (id: string, db: string, table: string) =>
     call<ColumnInfo[]>('meta:columns', id, db, table),
   indexes: (id: string, db: string, table: string) =>

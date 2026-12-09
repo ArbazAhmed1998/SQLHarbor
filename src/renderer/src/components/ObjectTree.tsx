@@ -133,6 +133,8 @@ export function ObjectTree(p: Props): React.JSX.Element {
   const [objects, setObjects] = useState<Record<string, DbObjects>>({})
   const [cols, setCols] = useState<Record<string, ColumnInfo[]>>({})
   const [idx, setIdx] = useState<Record<string, IndexInfo[]>>({})
+  /** databases whose routines, triggers and events are still being read (their counts are not final) */
+  const [pending, setPending] = useState<Set<string>>(new Set())
   const [filter, setFilter] = useState('')
   const [error, setError] = useState('')
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -148,8 +150,24 @@ export function ObjectTree(p: Props): React.JSX.Element {
     const [kind, db, table, folder] = key.split('\u0000')
     try {
       if (kind === 'db') {
-        const o = await window.api.objects(p.sessionId, db)
-        setObjects((m) => ({ ...m, [db]: o }))
+        // tables and views first (one quick query), then the rest fills in behind them
+        const t = await window.api.tables(p.sessionId, db)
+        const known = objects[db]
+        const empty = { procedures: [], functions: [], triggers: [], events: [] }
+        setObjects((m) => ({ ...m, [db]: { ...empty, ...m[db], ...t } }))
+        if (!('events' in t)) {
+          if (!known) setPending((s) => new Set(s).add(db))
+          try {
+            const o = await window.api.objects(p.sessionId, db)
+            setObjects((m) => ({ ...m, [db]: o }))
+          } finally {
+            setPending((s) => {
+              const n = new Set(s)
+              n.delete(db)
+              return n
+            })
+          }
+        }
       } else if (kind === 'folder' && folder === 'columns') {
         const c = await window.api.columns(p.sessionId, db, table)
         setCols((m) => ({ ...m, [db + '.' + table]: c }))
@@ -220,7 +238,9 @@ export function ObjectTree(p: Props): React.JSX.Element {
           const fkey = push(
             { kind: 'folder', db, name: label, table: '', folder: fk },
             2,
-            `${label} (${items.length})`,
+            pending.has(db) && fk !== 'tables' && fk !== 'views'
+              ? `${label} …`
+              : `${label} (${items.length})`,
             false
           )
           const fOpen = open.has(fkey) || (terms.length > 0 && o[fk].some(match))
@@ -273,7 +293,7 @@ export function ObjectTree(p: Props): React.JSX.Element {
       }
     return { rows, auto }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dfilter, open, objects, cols, idx, p.databases, p.label, p.currentDb])
+  }, [dfilter, open, objects, pending, cols, idx, p.databases, p.label, p.currentDb])
   const effOpen = (k: string): boolean => open.has(k) || auto.has(k)
 
   // primary key columns and the PRIMARY index get a key icon

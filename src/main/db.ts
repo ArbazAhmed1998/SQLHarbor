@@ -13,6 +13,7 @@ import type {
   ColumnInfo,
   ConnConfig,
   DbObjects,
+  DbTables,
   DuplicateOptions,
   EditValue,
   IndexInfo,
@@ -447,9 +448,37 @@ export function databases(id: string): Promise<string[]> {
   return column(id, 'SHOW DATABASES')
 }
 
-export async function objects(id: string, db: string): Promise<DbObjects> {
+const inflight = new Map<string, Promise<unknown>>()
+/** identical metadata requests that overlap (object tree + autocomplete) share one run on the connection */
+function shared<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  let p = inflight.get(key) as Promise<T> | undefined
+  if (!p) {
+    p = fn().finally(() => inflight.delete(key))
+    inflight.set(key, p)
+  }
+  return p
+}
+
+/** Tables and views only: one fast query, so the tree can fill before routines, triggers and events are read. */
+export function tables(id: string, db: string): Promise<DbTables> {
   if (ch.has(id)) return ch.objects(id, db)
-  const [tables] = await run(id, `SHOW FULL TABLES FROM ${mysql.escapeId(db)}`)
+  return shared(`t\0${id}\0${db}`, async () => {
+    const [rows] = await run(id, `SHOW FULL TABLES FROM ${mysql.escapeId(db)}`)
+    const t = rows as string[][]
+    return {
+      tables: t.filter((x) => x[1] !== 'VIEW').map((x) => x[0]),
+      views: t.filter((x) => x[1] === 'VIEW').map((x) => x[0])
+    }
+  })
+}
+
+export function objects(id: string, db: string): Promise<DbObjects> {
+  if (ch.has(id)) return ch.objects(id, db)
+  return shared(`o\0${id}\0${db}`, () => loadObjects(id, db))
+}
+
+async function loadObjects(id: string, db: string): Promise<DbObjects> {
+  const { tables: tbl, views } = await tables(id, db)
   const [routines] = await run(
     id,
     mysql.format(
@@ -457,11 +486,10 @@ export async function objects(id: string, db: string): Promise<DbObjects> {
       [db]
     )
   )
-  const t = tables as string[][]
   const r = routines as string[][]
   return {
-    tables: t.filter((x) => x[1] !== 'VIEW').map((x) => x[0]),
-    views: t.filter((x) => x[1] === 'VIEW').map((x) => x[0]),
+    tables: tbl,
+    views,
     procedures: r.filter((x) => x[1] === 'PROCEDURE').map((x) => x[0]),
     functions: r.filter((x) => x[1] === 'FUNCTION').map((x) => x[0]),
     triggers: await column(
