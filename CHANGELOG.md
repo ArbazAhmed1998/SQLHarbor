@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.11
+
+- Autocomplete loads faster after opening a database: table names are available right after the table list, columns of a table are read when you type its name and a dot, and the big column list loads last.
+- The object tree reads routines, triggers and events in one query instead of three (about half the time on a remote server).
+
 ## 0.1.10
 
 - Opening a database is faster: tables and views show as soon as their list arrives (about half the wait on a database with 1,000 tables); procedures, functions, triggers and events fill in behind them.
