@@ -13,16 +13,24 @@ function initialWidth(name: string, rows: EditValue[][], i: number): number {
   return Math.min(400, Math.max(60, len * 7 + 18))
 }
 
-function compare(a: EditValue, b: EditValue): number {
+/** a cell's sort key, computed once per cell (not once per comparison): NULL, or its text plus its number (NaN when it is not one) */
+interface SortKey {
+  s: string
+  n: number
+}
+const sortKey = (v: EditValue): SortKey | null => {
+  if (v === null) return null
+  const s = display(v)
+  return { s, n: s === '' ? NaN : Number(s) }
+}
+const collator = new Intl.Collator()
+
+function compareKeys(a: SortKey | null, b: SortKey | null): number {
   if (a === b) return 0
   if (a === null) return -1
   if (b === null) return 1
-  const sa = display(a)
-  const sb = display(b)
-  const na = Number(sa)
-  const nb = Number(sb)
-  if (sa !== '' && sb !== '' && !isNaN(na) && !isNaN(nb)) return na - nb
-  return sa.localeCompare(sb)
+  if (!isNaN(a.n) && !isNaN(b.n)) return a.n - b.n
+  return collator.compare(a.s, b.s)
 }
 
 export interface Cursor {
@@ -85,7 +93,10 @@ export function Grid(p: Props): React.JSX.Element {
     let idx = rows.map((_, i) => i)
     const f = filter?.trim().toLowerCase()
     if (f) idx = idx.filter((i) => rows[i].some((v) => display(v).toLowerCase().includes(f)))
-    if (sort) idx.sort((a, b) => compare(rows[a][sort.col], rows[b][sort.col]) * sort.dir)
+    if (sort) {
+      const keys = rows.map((r) => sortKey(r[sort.col]))
+      idx.sort((a, b) => compareKeys(keys[a], keys[b]) * sort.dir)
+    }
     return idx
   }, [rows, filter, sort])
 

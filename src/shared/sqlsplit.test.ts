@@ -63,3 +63,14 @@ console.log('sqlsplit: all tests passed')
   assert.match(withWhere('SELECT a FROM t -- x', 'a = 2'), /-- x\n\) AS _r/)
   assert.match(withRowLimit(withWhere('SELECT a FROM t', 'a > 1'), 5), /WHERE a > 1\nLIMIT 0, 5$/)
 }
+
+{
+  const { splitStatements } = await import('./sqlsplit')
+  // lines that start with "d" are not DELIMITER; DELIMITER after statement text is not a command either
+  const many = 'SELECT 1,\n' + 'd,\n'.repeat(1000) + 'delimiter_col FROM t;\nSELECT 2;'
+  assert.equal(splitStatements(many).length, 2)
+  const mid = splitStatements('SELECT 1\nDELIMITER //\n;SELECT 2;')
+  assert.deepEqual(mid.map((s) => s.sql), ['SELECT 1\nDELIMITER //', 'SELECT 2'])
+  const real = splitStatements('-- hi\nDELIMITER //\nSELECT 1//\nDELIMITER ;\nSELECT 2;')
+  assert.deepEqual(real.map((s) => s.sql), ['SELECT 1', 'SELECT 2'])
+}

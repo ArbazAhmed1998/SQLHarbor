@@ -12,6 +12,8 @@ export interface Statement {
 const onlyComments = (s: string): boolean =>
   s.replace(/\/\*(?!!)[\s\S]*?\*\/|(?:--(?=\s|$)|#)[^\n]*/g, '').trim() === ''
 
+const DELIMITER_RE = /delimiter[ \t]+(\S+)[^\n]*/iy
+
 export function splitStatements(text: string): Statement[] {
   return splitChunk(text, ';', true).stmts
 }
@@ -44,13 +46,11 @@ export function splitChunk(text: string, startDelim: string, final: boolean): Ch
   while (i < text.length) {
     const c = text[i]
     // DELIMITER is a client command: recognised at the start of a line before any statement text
-    if (
-      (c === 'D' || c === 'd') &&
-      (i === 0 || text[i - 1] === '\n') &&
-      onlyComments(text.slice(start, i))
-    ) {
-      const m = /^delimiter[ \t]+(\S+)[^\n]*/i.exec(text.slice(i))
-      if (m) {
+    if ((c === 'D' || c === 'd') && (i === 0 || text[i - 1] === '\n')) {
+      // match in place (sticky) and test the text before it only on a hit: no slice per line starting with "d"
+      DELIMITER_RE.lastIndex = i
+      const m = DELIMITER_RE.exec(text)
+      if (m && onlyComments(text.slice(start, i))) {
         delim = m[1]
         i += m[0].length
         start = i

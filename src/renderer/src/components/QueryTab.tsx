@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState } from 'react'
+import { useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { CustomFilterDialog } from './MoreDialogs'
 import Editor from '@monaco-editor/react'
 import { format } from 'sql-formatter'
@@ -477,7 +477,10 @@ export function QueryTab({ ref, ...p }: Props): React.JSX.Element {
   ]
   const [historyFilter, setHistoryFilter] = useState('')
   const [errorsOnly, setErrorsOnly] = useState(false)
-  const shownHistory = filterHistory(p.history, historyFilter, errorsOnly)
+  const shownHistory = useMemo(
+    () => filterHistory(p.history, historyFilter, errorsOnly),
+    [p.history, historyFilter, errorsOnly]
+  )
   const insertHistory = (sql: string): void => {
     const e = ed.current
     if (!e) return
