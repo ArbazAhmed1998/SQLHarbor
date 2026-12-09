@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10
+
+- Opening a database is faster: tables and views show as soon as their list arrives (about half the wait on a database with 1,000 tables); procedures, functions, triggers and events fill in behind them.
+- Autocomplete data for the database loads after the tree and shares its requests instead of repeating them.
+- Sorting a result by a column is faster (about 3x for numbers); big SQL imports no longer rescan text for every line that starts with a D.
+
 ## 0.1.9
 
 - Tested on more servers: the database tests now run in CI against MySQL 5.7, 8.0, 8.4 and 9 and MariaDB 10.11 and 11.4. The README lists what is covered.
