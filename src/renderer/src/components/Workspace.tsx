@@ -299,7 +299,9 @@ export function Workspace({
       window.api.objects(sid, d).then((o) => [...o.tables, ...o.views])
     completionSource.columnsOf = async (t) => {
       const names = (await window.api.columns(sid, db, t)).map((c) => c.name)
-      if (names.length) completionSource.columns = { ...completionSource.columns, [t]: names }
+      // keep the table's existing spelling so it is not listed twice
+      const key = Object.keys(completionSource.columns).find((k) => k.toLowerCase() === t.toLowerCase())
+      if (names.length) completionSource.columns = { ...completionSource.columns, [key ?? t]: names }
       return names
     }
     let stale = false
@@ -308,13 +310,14 @@ export function Workspace({
       // (the same request is shared with the tree, so this costs nothing extra)
       window.api
         .tables(sid, db)
+        .then((t) => {
+          // table names are known now; their columns are read per table when asked for (monaco.ts) until the bulk list arrives
+          if (!stale)
+            completionSource.columns = Object.fromEntries([...t.tables, ...t.views].map((n) => [n, []]))
+        })
         .catch(() => {})
         .then(() => {
           if (stale) return
-          window.api
-            .allColumns(sid, db)
-            .then((c) => !stale && (completionSource.columns = c))
-            .catch(() => !stale && (completionSource.columns = {}))
           window.api
             .objects(sid, db)
             .then((o) => !stale && (completionSource.routines = [...o.procedures, ...o.functions]))
@@ -335,6 +338,11 @@ export function Workspace({
                     completionSource.signatures[String(row[0])] = `${row[0]}(${String(row[1]).trim()})`
               })
               .catch(() => {})
+          // the biggest query goes last, so the quick ones are ready first
+          window.api
+            .allColumns(sid, db)
+            .then((c) => !stale && (completionSource.columns = c))
+            .catch(() => {})
         })
     } else completionSource.columns = {}
     return () => {

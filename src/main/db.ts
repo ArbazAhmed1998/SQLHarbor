@@ -479,29 +479,27 @@ export function objects(id: string, db: string): Promise<DbObjects> {
 
 async function loadObjects(id: string, db: string): Promise<DbObjects> {
   const { tables: tbl, views } = await tables(id, db)
-  const [routines] = await run(
+  // routines, triggers and events in one statement: every extra query costs a network round trip
+  const [rows] = await run(
     id,
     mysql.format(
-      'SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? ORDER BY 1',
-      [db]
+      `SELECT 'P' AS k, ROUTINE_NAME AS n FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? AND ROUTINE_TYPE = 'PROCEDURE'
+       UNION ALL SELECT 'F', ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? AND ROUTINE_TYPE = 'FUNCTION'
+       UNION ALL SELECT 'T', TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ?
+       UNION ALL SELECT 'E', EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ?
+       ORDER BY 1, 2`,
+      [db, db, db, db]
     )
   )
-  const r = routines as string[][]
+  const of = (k: string): string[] =>
+    (rows as string[][]).filter((x) => x[0] === k).map((x) => x[1])
   return {
     tables: tbl,
     views,
-    procedures: r.filter((x) => x[1] === 'PROCEDURE').map((x) => x[0]),
-    functions: r.filter((x) => x[1] === 'FUNCTION').map((x) => x[0]),
-    triggers: await column(
-      id,
-      'SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = ? ORDER BY 1',
-      [db]
-    ),
-    events: await column(
-      id,
-      'SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY 1',
-      [db]
-    )
+    procedures: of('P'),
+    functions: of('F'),
+    triggers: of('T'),
+    events: of('E')
   }
 }
 

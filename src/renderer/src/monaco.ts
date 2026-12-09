@@ -103,7 +103,8 @@ const completionProvider: monaco.languages.CompletionItemProvider = {
     if (dotted) {
       const table = aliases(model.getValue())[dotted[1].toLowerCase()] ?? dotted[1]
       // the bulk column list may still be loading (or have failed): ask for this one table
-      const cols = findTable(table) ?? (await completionSource.columnsOf(table).catch(() => []))
+      const loaded = findTable(table)
+      const cols = loaded?.length ? loaded : await completionSource.columnsOf(table).catch(() => [])
       if (cols.length)
         return { suggestions: cols.map((c) => ({ label: c, kind: Field, insertText: c, range })) }
       // `db.` -> that database's tables and views
