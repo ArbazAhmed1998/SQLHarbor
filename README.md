@@ -82,7 +82,7 @@ The shortcuts follow long-standing conventions of desktop SQL clients (F9 to run
 | Ctrl+D | Create database |
 | Ctrl+Alt+R / Ctrl+Alt+T | Reorder columns / table diagnostics |
 | Alt+Shift+I / U / D / S | INSERT / UPDATE / DELETE / SELECT template for the selected table |
-| Ctrl+Alt+C | Export table data as CSV, JSON, HTML, XML, Excel XML, SQL |
+| Ctrl+Alt+C | Export table data as CSV, JSON, HTML, XML, SQL |
 | Ctrl+Shift+E | Export all rows of the current result |
 | Ctrl+Alt+E | Backup database / tables as SQL dump |
 | Ctrl+Shift+Q | Execute SQL script (restore a dump) |
